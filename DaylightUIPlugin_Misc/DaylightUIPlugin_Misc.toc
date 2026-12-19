@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: Misc (DaylightUI Plugin)
+## Notes: Small extras for Daylight UI: bag cleanup on open, click-through cooldown icons and bars, /cls to clear a chat tab, no quest tooltips in combat, quest turn-ins and zones with quests on the flight map, breath bar size.
+## Dependencies: DaylightUI
+## OptionalDeps: DaylightUI_Bags, DaylightUI_ActionBars, DaylightUI_Chat, DaylightUI_Quests, DaylightUI_Skins
+## Category: DaylightUI Plugins
+## Group: DaylightUIPlugin_Misc
+
+Plugin.lua
+AutoCleanup.lua
+ClickThrough.lua
+ClearChat.lua
+QuestTips.lua
+FlightQuests.lua
+BreathBar.lua

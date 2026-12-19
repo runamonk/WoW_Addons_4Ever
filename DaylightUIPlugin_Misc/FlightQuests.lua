@@ -1,0 +1,296 @@
+-- Flight map quests: when the flight master's map opens, badges sit to the left of
+-- the flight points. Gold counts quests ready to hand in nearest that flight point
+-- (in its zone when there's one); brown counts unfinished quests whose objectives are
+-- nearest it. Each quest shows at one flight point only.
+-- Hover one for the quests. Turn-in spots come from the game's own quest map data,
+-- so only quests the game puts on the world map count.
+
+DaylightUI:RegisterModule("FlightQuests", {
+    plugin = "DaylightUIPlugin_Misc",
+    label = "Flight map",
+    defaults = { on = true, zones = true },
+    options = { pages = {
+        { id = "main", label = "Flight map", desc = "Extras on the flight master's map.",
+          groups = {
+              { label = "Flight map", items = {
+                  { type = "toggle", key = "on", label = "Show quest turn-ins",
+                    desc = "Gold badges count ready turn-ins near each flight point. Hover for the quest list." },
+                  { type = "toggle", key = "zones", label = "Mark zones with quests",
+                    desc = "Brown badges count unfinished quests at the flight point nearest their objectives. Hover for the quest list." },
+              } },
+          } },
+    } },
+})
+
+local PIN = 18          -- pin size
+local ZPIN = 18         -- zone pin size
+local BADGE = "Interface\\AddOns\\DaylightUIPlugin_Misc\\FlightBadge.png"
+local COUNT_FONT = "Interface\\AddOns\\DaylightUI\\Media\\fonts\\ExpresswayFree.ttf"
+
+-- Daylight's font and soft drop shadow, white on both badge colors.
+local function dressCount(fs)
+    local style = DaylightUI.Style
+    local shadow = style and style.TEXT_SHADOW or { 1, -1, 0.6 }
+    fs:SetTextColor(1, 1, 1)
+    fs:SetFont(style and style.FONT or COUNT_FONT, 12, "")
+    fs:SetShadowOffset(shadow[1], shadow[2])
+    fs:SetShadowColor(0, 0, 0, shadow[3])
+end
+local ZONE = (Enum and Enum.UIMapType and Enum.UIMapType.Zone) or 3
+local CONTINENT = (Enum and Enum.UIMapType and Enum.UIMapType.Continent) or 2
+
+-- The continent you're standing on. The flight map has its own map ID (1464 for
+-- Kalimdor) with no zones under it, so the quests are read from this one.
+local function continent()
+    local m = C_Map.GetBestMapForUnit("player")
+    while m do
+        local info = C_Map.GetMapInfo(m)
+        if not info then return nil end
+        if info.mapType == CONTINENT then return m end
+        m = info.parentMapID
+    end
+end
+
+local function on()
+    local m = DaylightUI:GetModule("FlightQuests")
+    return m and m.enabled and m.db and m.db.on
+end
+
+local overlay
+local pins = {}
+
+-- Quests in the log ready to hand in: questID -> true.
+local function readyQuests()
+    local out = {}
+    local QL = C_QuestLog
+    for i = 1, QL.GetNumQuestLogEntries() or 0 do
+        local info = QL.GetInfo(i)
+        if info and not info.isHeader and info.questID then
+            local id = info.questID
+            local done = QL.ReadyForTurnIn and QL.ReadyForTurnIn(id)
+            if done == nil then done = QL.IsComplete(id) end
+            if done then out[id] = true end
+        end
+    end
+    return out
+end
+
+-- Quests in the log not ready yet: questID -> its log header (the zone name).
+local function activeQuests(ready)
+    local out, header = {}, nil
+    local QL = C_QuestLog
+    for i = 1, QL.GetNumQuestLogEntries() or 0 do
+        local info = QL.GetInfo(i)
+        if info and info.isHeader then
+            header = info.title
+        elseif info and info.questID and not ready[info.questID] then
+            out[info.questID] = header or ""
+        end
+    end
+    return out
+end
+
+-- The zone a continent spot is in, or nil.
+local function zoneAt(cont, pos)
+    if not C_Map.GetMapInfoAtPosition then return nil end
+    local x, y = pos:GetXY()
+    local info = C_Map.GetMapInfoAtPosition(cont, x, y)
+    -- A dungeon or sub-map: step up to its zone.
+    while info and info.mapType and info.mapType > ZONE and info.parentMapID do
+        info = C_Map.GetMapInfo(info.parentMapID)
+    end
+    if info and info.mapType == ZONE then return info end
+end
+
+-- Where the game puts each wanted quest on the continent's map: { id, x, y, zone }.
+-- The turn-in for a ready quest, the objective area for one still in progress.
+local function spotsOn(cont, want)
+    local out, seen = {}, {}
+    if not next(want) then return out end
+    local zones = C_Map.GetMapChildrenInfo(cont, ZONE, true) or {}
+    for _, z in ipairs(zones) do
+        for _, q in ipairs(C_QuestLog.GetQuestsOnMap(z.mapID) or {}) do
+            if want[q.questID] and not seen[q.questID] and q.x and q.y then
+                -- Where the zone sits on the continent's map, then the spot within it.
+                local minX, maxX, minY, maxY = C_Map.GetMapRectOnMap(z.mapID, cont)
+                if minX and maxX > minX and maxY > minY then
+                    local x, y = minX + q.x * (maxX - minX), minY + q.y * (maxY - minY)
+                    if x >= 0 and x <= 1 and y >= 0 and y <= 1 then
+                        seen[q.questID] = true
+                        out[#out + 1] = { id = q.questID, x = x, y = y, zone = z.mapID }
+                    end
+                end
+            end
+        end
+    end
+    return out
+end
+
+-- The flight point nearest a spot, one in the spot's zone first.
+local function nearest(points, zone, x, y)
+    local best, bestD, bestSame
+    for _, pt in ipairs(points) do
+        local same = pt.zone ~= nil and pt.zone.mapID == zone
+        local d = (pt.x - x) ^ 2 + (pt.y - y) ^ 2
+        if not best or (same and not bestSame) or (same == bestSame and d < bestD) then
+            best, bestD, bestSame = pt, d, same
+        end
+    end
+    return best
+end
+
+-- Where each flight point sits on the continent's map: nodeID -> position.
+local function contNodes(cont)
+    local out = {}
+    if C_TaxiMap.GetTaxiNodesForMap then
+        for _, n in ipairs(C_TaxiMap.GetTaxiNodesForMap(cont) or {}) do
+            if n.nodeID and n.position then out[n.nodeID] = n.position end
+        end
+    end
+    return out
+end
+
+local function showTip(pin)
+    GameTooltip:SetOwner(pin, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(pin.title or "Turn in")
+    for _, id in ipairs(pin.quests) do
+        GameTooltip:AddLine(C_QuestLog.GetTitleForQuestID(id) or ("Quest " .. id), 1, 1, 1)
+    end
+    GameTooltip:Show()
+end
+
+local function getPin(i)
+    local p = pins[i]
+    if p then return p end
+    p = CreateFrame("Frame", nil, overlay)
+    p:SetSize(PIN, PIN)
+    p.tex = p:CreateTexture(nil, "OVERLAY")
+    p.tex:SetAllPoints()
+    p.tex:SetTexture(BADGE)
+    p.tex:SetVertexColor(0.88, 0.74, 0.31, 1)   -- Daylight's softer gold
+    p.count = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    p.count:SetDrawLayer("OVERLAY", 7)
+    -- Set only the width. A fixed height can clip the text.
+    p.count:SetPoint("CENTER", 0, 0)
+    p.count:SetWidth(PIN)
+    p.count:SetJustifyH("CENTER")
+    dressCount(p.count)
+    p:EnableMouse(true)
+    p:SetScript("OnEnter", showTip)
+    p:SetScript("OnLeave", GameTooltip_Hide)
+    pins[i] = p
+    return p
+end
+
+local zonePins = {}
+
+local function getZonePin(i)
+    local p = zonePins[i]
+    if p then return p end
+    p = CreateFrame("Frame", nil, overlay)
+    p:SetSize(ZPIN, ZPIN)
+    p.tex = p:CreateTexture(nil, "OVERLAY")
+    p.tex:SetAllPoints()
+    p.tex:SetTexture(BADGE)
+    p.tex:SetVertexColor(0.48, 0.27, 0.12, 1)
+    p.count = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    p.count:SetDrawLayer("OVERLAY", 7)
+    p.count:SetPoint("CENTER", 0, 0)
+    p.count:SetWidth(ZPIN)
+    p.count:SetJustifyH("CENTER")
+    dressCount(p.count)
+    p.title = "Quests here"
+    p:EnableMouse(true)
+    p:SetScript("OnEnter", showTip)
+    p:SetScript("OnLeave", GameTooltip_Hide)
+    zonePins[i] = p
+    return p
+end
+
+local function draw()
+    for _, p in ipairs(pins) do p:Hide() end
+    for _, p in ipairs(zonePins) do p:Hide() end
+    if not (on() and TaxiFrame and TaxiFrame:IsShown()) then return end
+    local taxiMap = GetTaxiMapID and GetTaxiMapID()
+    local cont = continent()
+    if not (taxiMap and cont) then return end
+    if not overlay then
+        overlay = CreateFrame("Frame", nil, TaxiFrame)
+        overlay:SetAllPoints(TaxiFrame)
+    end
+    -- Under the flight point buttons, so those still take the click.
+    local b1 = _G.TaxiButton1
+    overlay:SetFrameLevel(math.max(1, (b1 and b1:GetFrameLevel() or TaxiFrame:GetFrameLevel() + 2) - 1))
+    -- The flight points on the map, where they are on the continent and their zone.
+    local where, points = contNodes(cont), {}
+    for _, node in ipairs(C_TaxiMap.GetAllTaxiNodes(taxiMap) or {}) do
+        local b = node.slotIndex and _G["TaxiButton" .. node.slotIndex]
+        local pos = node.nodeID and where[node.nodeID]
+        if b and b:IsShown() and pos then
+            local x, y = pos:GetXY()
+            points[#points + 1] = { b = b, x = x, y = y, zone = zoneAt(cont, pos), done = {}, active = {} }
+        end
+    end
+    if #points == 0 then return end
+    -- Each quest shows at one flight point only: the nearest to where the game puts it.
+    local ready = readyQuests()
+    for _, q in ipairs(spotsOn(cont, ready)) do
+        local pt = nearest(points, q.zone, q.x, q.y)
+        pt.done[#pt.done + 1] = q.id
+    end
+    local m = DaylightUI:GetModule("FlightQuests")
+    local active = m.db.zones and activeQuests(ready) or {}
+    for _, q in ipairs(spotsOn(cont, active)) do
+        local pt = nearest(points, q.zone, q.x, q.y)
+        pt.active[#pt.active + 1] = q.id
+        active[q.id] = nil
+    end
+    -- No spot from the game: the flight point in its log zone nearest that zone's middle.
+    if next(active) then
+        local byName = {}
+        for _, z in ipairs(C_Map.GetMapChildrenInfo(cont, ZONE, true) or {}) do byName[z.name] = z.mapID end
+        for id, header in pairs(active) do
+            local zone = byName[header]
+            if zone then
+                local minX, maxX, minY, maxY = C_Map.GetMapRectOnMap(zone, cont)
+                local pt = minX and nearest(points, zone, (minX + maxX) / 2, (minY + maxY) / 2)
+                if pt and pt.zone and pt.zone.mapID == zone then pt.active[#pt.active + 1] = id end
+            end
+        end
+    end
+    local ng, nz = 0, 0
+    -- Left of the flight point: turn-ins (gold) next to it, then active (brown).
+    for _, pt in ipairs(points) do
+        local anchor = pt.b
+        if #pt.done > 0 then
+            ng = ng + 1
+            local p = getPin(ng)
+            p.quests = pt.done
+            p.count:SetText(#pt.done)
+            p:ClearAllPoints()
+            p:SetPoint("RIGHT", anchor, "LEFT", -3, 0)
+            p:Show()
+            anchor = p
+        end
+        local list = pt.active
+        if #list > 0 then
+            nz = nz + 1
+            local p = getZonePin(nz)
+            p.quests = list
+            p.count:SetText(#list)
+            p:ClearAllPoints()
+            p:SetPoint("RIGHT", anchor, "LEFT", -3, 0)
+            p:Show()
+        end
+    end
+end
+
+local ev = CreateFrame("Frame")
+ev:RegisterEvent("TAXIMAP_OPENED")
+ev:SetScript("OnEvent", function()
+    -- Next frame: the game (and Daylight's skin) place the buttons first.
+    C_Timer.After(0, function()
+        local ok, err = pcall(draw)
+        if not ok then geterrorhandler()(err) end
+    end)
+end)
