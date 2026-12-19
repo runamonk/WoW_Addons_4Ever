@@ -17,6 +17,9 @@ local art = {
     rare       = { priority = 0, label = "Rare", icon = "rare", tint = { 0.82, 0.86, 0.92 } },
     rareelite  = { priority = 0, label = "Rare elite", icon = "rare", tint = { 0.82, 0.86, 0.92 } },
     named      = { priority = 0, label = "Named elite", icon = "named", tint = { 0.76, 0.56, 1 } },
+    -- A rare seen up nearby: green, and on top of anything sharing its spot.
+    rareup      = { priority = 7, label = "Rare, up", icon = "rare", tint = { 0.35, 0.9, 0.35 } },
+    rareeliteup = { priority = 7, label = "Rare elite, up", icon = "rare", tint = { 0.35, 0.9, 0.35 } },
 }
 
 local Pin = {}

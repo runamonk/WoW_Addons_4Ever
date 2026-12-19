@@ -17,6 +17,7 @@ Run from this folder:
     python qa_notable.py
     python qa_waypoint.py
     python qa_covered.py
+    python qa_rareup.py              # rare stars turn green when seen
     python qa_flight.py              # Misc: flight map badges
     python qa_compile.py             # every addon's Lua compiles
 
