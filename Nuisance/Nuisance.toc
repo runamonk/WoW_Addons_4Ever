@@ -1,0 +1,8 @@
+## Interface: 16001, 120105
+## Title: Nuisance
+## Notes: Declines group invites from people who aren't friends, guildmates, or past group members, and declines duels.
+## Version: 1.0.0
+## IconTexture: Interface\AddOns\Nuisance\media\icon.tga
+## SavedVariables: NuisanceDB
+
+Nuisance.lua
