@@ -52,15 +52,25 @@ now=now+130; g,s,t=state(); assert(t=="Seen 2 min ago", t)
 -- Seen again at another spawn: the green star moves.
 px,py=spots[1][1],spots[1][2]; fire(rareFrame,"PLAYER_TARGET_CHANGED")
 g,s=state(); assert(g==1 and math.abs(gx-spots[1][1])<1e-6)
--- Dies in the combat log: back to silver.
-CombatLogGetCurrentEventInfo=function() return 0,"UNIT_DIED",false,"",nil,0,0,guid end
-fire(rareFrame,"COMBAT_LOG_EVENT_UNFILTERED"); assert(state()==0)
--- A corpse on mouseover counts as dead too.
-fire(rareFrame,"UPDATE_MOUSEOVER_UNIT"); assert(state()==1); dead=true; fire(rareFrame,"UPDATE_MOUSEOVER_UNIT"); assert(state()==0); dead=false
--- Combat log sighting, then expiry: kept alive by sightings, gone 5 min after the last.
-CombatLogGetCurrentEventInfo=function() return 0,"SWING_DAMAGE",false,"Player-1-ABC",nil,0,0,guid end
-fire(rareFrame,"COMBAT_LOG_EVENT_UNFILTERED"); assert(state()==1)
-now=now+200; fire(rareFrame,"COMBAT_LOG_EVENT_UNFILTERED")
+-- Its corpse on mouseover: back to silver.
+dead=true; fire(rareFrame,"UPDATE_MOUSEOVER_UNIT"); assert(state()==0); dead=false
+-- A secret GUID is skipped, not read.
+issecretvalue=function(v) return v=="SECRET" end
+guid="SECRET"; fire(rareFrame,"PLAYER_TARGET_CHANGED"); assert(state()==0)
+guid="Creature-0-1-2-3-61-0000ABCD"
+-- A vignette: placed by its own position, and dead when it says so.
+local vdead=false
+C_VignetteInfo={GetVignettes=function() return {"v1"} end,
+ GetVignetteInfo=function() return {objectGUID=guid,isDead=vdead} end,
+ GetVignettePosition=function(v,m) return {GetXY=function() return spots[3] and spots[3][1] or spots[1][1], spots[3] and spots[3][2] or spots[1][2] end} end}
+px,py=0,0; fire(rareFrame,"VIGNETTES_UPDATED")
+local want=spots[3] or spots[1]; g=state(); assert(g==1 and math.abs(gx-want[1])<1e-6, "vignette position wins")
+vdead=true; fire(rareFrame,"VIGNETTES_UPDATED"); assert(state()==0)
+C_VignetteInfo=nil
+-- Expiry: kept alive by sightings, gone 5 min after the last.
+px,py=spots[1][1],spots[1][2]
+fire(rareFrame,"NAME_PLATE_UNIT_ADDED","nameplate1"); assert(state()==1)
+now=now+200; fire(rareFrame,"NAME_PLATE_UNIT_ADDED","nameplate1")
 now=now+150; tick(); assert(state()==1, "still fresh from the second sighting")
 now=now+200; tick(); assert(state()==0, "expired 5 min after the last sighting")
 -- Named elites and other mobs are ignored; rares off means no tracking.

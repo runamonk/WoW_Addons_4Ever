@@ -67,12 +67,14 @@ function Q.IndexNotable()
 end
 
 -- Rares seen up close: npcID -> { time, row }. The row is the spawn point it's at.
--- Only what's near us can be seen: nameplates, target, mouseover, the combat log,
--- and vignettes where the server sends them.
+-- Only what's near us can be seen: nameplates, target, mouseover, and vignettes
+-- where the server sends them. The combat log is off limits to addons here.
 Q.RARE_MEMORY = 300
 local up = {}
 
 local function npcOf(guid)
+    -- A unit's GUID can come back secret (unreadable to addons).
+    if issecretvalue and issecretvalue(guid) then return nil end
     if type(guid) ~= "string" then return nil end
     local id = guid:match("^Creature%-%d+%-%d+%-%d+%-%d+%-(%d+)")
     return id and tonumber(id)
@@ -130,21 +132,19 @@ end
 local function unit(u)
     local guid = UnitGUID(u)
     if not guid then return end
-    if UnitIsDead(u) then died(guid) else seen(guid) end
+    local dead = UnitIsDead(u)
+    if issecretvalue and issecretvalue(dead) then return end
+    if dead then died(guid) else seen(guid) end
 end
 
 local watch = CreateFrame("Frame")
 for _, event in ipairs({ "NAME_PLATE_UNIT_ADDED", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT",
-    "COMBAT_LOG_EVENT_UNFILTERED", "VIGNETTES_UPDATED", "VIGNETTE_MINIMAP_UPDATED" }) do
+    "VIGNETTES_UPDATED", "VIGNETTE_MINIMAP_UPDATED" }) do
     pcall(watch.RegisterEvent, watch, event)
 end
 watch:SetScript("OnEvent", function(_, event, arg)
     if not (indexed and Q.module and Q.module.enabled and Q.module.db.rares) then return end
-    if event == "COMBAT_LOG_EVENT_UNFILTERED" then
-        local _, sub, _, source, _, _, _, dest = CombatLogGetCurrentEventInfo()
-        if sub == "UNIT_DIED" or sub == "PARTY_KILL" then died(dest)
-        else seen(source); seen(dest) end
-    elseif event == "NAME_PLATE_UNIT_ADDED" then unit(arg)
+    if event == "NAME_PLATE_UNIT_ADDED" then unit(arg)
     elseif event == "PLAYER_TARGET_CHANGED" then unit("target")
     elseif event == "UPDATE_MOUSEOVER_UNIT" then unit("mouseover")
     elseif C_VignetteInfo and C_VignetteInfo.GetVignettes then
