@@ -1,0 +1,18 @@
+## Interface: 16001
+## Title: Quest Assistant (DaylightUI Plugin)
+## Notes: Quest markers on the world map and minimap with DaylightUI tracker highlights.
+## Version: 0.4.0
+## Dependencies: DaylightUI, QuestieDB
+## OptionalDeps: DaylightUI_Quests
+## Category: DaylightUI Plugins
+## Group: DaylightUIPlugin_Quest
+
+Database.lua
+Notable.lua
+Availability.lua
+QuestLog.lua
+WorldMap.lua
+Pins.xml
+Minimap.lua
+Hover.lua
+Plugin.lua

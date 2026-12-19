@@ -1,0 +1,10 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+    <Frame name="DaylightQuestAssistantPinTemplate" mixin="DaylightQuestAssistantPinMixin" virtual="true">
+        <Scripts>
+            <OnLoad>
+                self:SetMouseClickEnabled(true)
+                self:SetMouseMotionEnabled(true)
+            </OnLoad>
+        </Scripts>
+    </Frame>
+</Ui>

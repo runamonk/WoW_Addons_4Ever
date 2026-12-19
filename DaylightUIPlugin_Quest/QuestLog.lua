@@ -1,0 +1,183 @@
+local _, Q = ...
+local log = C_QuestLog
+local db = Q.db
+
+local function activeQuests()
+    local active = {}
+    for i = 1, log.GetNumQuestLogEntries() do
+        local info = log.GetInfo(i)
+        if info and not info.isHeader and not info.isHidden and info.questID and info.questID > 0 then
+            active[info.questID] = info.title or ""
+        end
+    end
+    -- A collapsed header can hide watched quests from the log walk.
+    if log.GetNumQuestWatches and log.GetQuestIDForQuestWatchIndex then
+        for i = 1, log.GetNumQuestWatches() do
+            local id = log.GetQuestIDForQuestWatchIndex(i)
+            if id and not active[id] then active[id] = "" end
+        end
+    end
+    return active
+end
+
+local function focusedQuest()
+    local st = C_SuperTrack
+    local id = st and st.GetSuperTrackedQuestID and st.GetSuperTrackedQuestID()
+    if id and id > 0 then return id end
+    -- A waypoint replaces the selected quest: ours from a marker click, or DaylightUI's.
+    if st and st.IsSuperTrackingUserWaypoint and st.IsSuperTrackingUserWaypoint() then
+        local mine, now = Q.waypoint, C_Map.GetUserWaypoint and C_Map.GetUserWaypoint()
+        if mine and now and now.uiMapID == mine.map and math.abs(now.position.x - mine.x) < 1e-4
+            and math.abs(now.position.y - mine.y) < 1e-4 then
+            return mine.quest
+        end
+        local mod = DaylightUI:GetModule("Quests")
+        local route = mod and mod.enabled and mod.ns and mod.ns.Route
+        return route and route.quest
+    end
+end
+
+-- Click a marker: the game's waypoint goes there and DaylightUI's arrow follows it.
+local hinted
+function Q.SetWaypoint(point, map)
+    local st = C_SuperTrack
+    if not (map and C_Map.SetUserWaypoint and UiMapPoint and st and st.SetSuperTrackedUserWaypoint) then return end
+    if C_Map.CanSetUserWaypointOnMap and not C_Map.CanSetUserWaypointOnMap(map) then return end
+    -- Keep the focused quest's objectives, or switch to the clicked quest if it's in the log.
+    local keep = focusedQuest()
+    for _, line in ipairs(point.lines) do
+        if line.id and log.GetLogIndexForQuestID and log.GetLogIndexForQuestID(line.id) then keep = line.id; break end
+    end
+    Q.waypoint = { map = map, x = point.x, y = point.y, quest = keep }
+    C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(map, point.x, point.y))
+    st.SetSuperTrackedUserWaypoint(true)
+    print(("Quest Assistant: waypoint set to %s (%.1f, %.1f)."):format(point.lines[1].title, point.x * 100, point.y * 100))
+    if not hinted and DaylightUI:Get("Quests", "nav.arrow") ~= true then
+        hinted = true
+        print("Quest Assistant: turn on Quest Tracker > Navigation > Arrow to the nearest objective in DaylightUI to see the arrow.")
+    end
+    Q.Refresh()
+end
+
+local function objectives(id, put)
+    local list = log.GetQuestObjectives(id) or {}
+    local groups = db.objectives(id)
+    local unfinished = #list == 0
+    local seen = {}
+    for index, obj in ipairs(list) do
+        -- Count finished lines too: the second kill remains the second kill.
+        local kind = obj.type or "event"
+        seen[kind] = (seen[kind] or 0) + 1
+        if not obj.finished then
+            unfinished = true
+            Q.Objective(id, groups, kind, seen[kind], function(map, x, y, source)
+                put(kind, map, x, y, source, obj.text, index)
+            end)
+        end
+    end
+    for _, extra in ipairs(db.extraObjectives(id) or {}) do
+        local index = extra[4] or 0
+        local obj = list[index]
+        if (index == 0 and unfinished) or (obj and not obj.finished) then
+            Q.ExtraObjective(extra, function(map, x, y, source)
+                put(obj and obj.type or "event", map, x, y, source, extra[3] or obj and obj.text, index)
+            end)
+        end
+    end
+end
+
+local function readyForTurnIn(id)
+    local ready = log.ReadyForTurnIn and log.ReadyForTurnIn(id)
+    if ready == nil then ready = log.IsComplete(id) end
+    return ready
+end
+
+-- Use the watch list even when the tracker only shows the player's current zone.
+function Q.ContinentPoints(continent)
+    local points, names, zones = {}, {}, {}
+    local zoneType = Enum.UIMapType.Zone
+    for _, zone in ipairs(C_Map.GetMapChildrenInfo(continent, zoneType, true) or {}) do
+        names[zone.name] = zone.mapID
+        zones[zone.mapID] = zone.name
+    end
+    for i = 1, log.GetNumQuestWatches() do
+        local id = log.GetQuestIDForQuestWatchIndex(i)
+        if id then
+            local ready = readyForTurnIn(id)
+            local map = GetQuestUiMapID and GetQuestUiMapID(id, true)
+            local zone = map and map > 0 and C_Map.GetMapInfo(map)
+            while zone and zone.mapType > zoneType and (zone.parentMapID or 0) > 0 do
+                zone = C_Map.GetMapInfo(zone.parentMapID)
+            end
+            map = zone and zone.mapType == zoneType and zone.mapID or nil
+            if not map and ready and db.Exists(id) then
+                Q.Givers(db.finishedBy(id), function(dest) map = map or dest end)
+            end
+            if not map then map = Q.MapFor(db.zoneOrSort(id)) end
+            if not map and log.GetHeaderIndexForQuest then
+                local header = log.GetHeaderIndexForQuest(id)
+                local info = header and log.GetInfo(header)
+                map = info and names[info.title]
+            end
+            if zones[map] then
+                if not points[map] then
+                    local left, right, top, bottom = C_Map.GetMapRectOnMap(map, continent)
+                    if left and right > left and bottom > top then
+                        points[map] = { zone = zones[map], mapID = map, lines = {}, x = (left + right) / 2, y = (top + bottom) / 2 }
+                    end
+                end
+                local point = points[map]
+                if point then
+                    local title = log.GetTitleForQuestID and log.GetTitleForQuestID(id)
+                    local index = not title and log.GetLogIndexForQuestID and log.GetLogIndexForQuestID(id)
+                    local info = index and log.GetInfo(index)
+                    if info then title = info.title end
+                    point.lines[#point.lines + 1] = { id = id, title = title or db.name(id) or ("Quest " .. id), ready = ready }
+                    if ready then point.ready = true end
+                end
+            end
+        end
+    end
+    return points
+end
+
+function Q.Collect(map, settings, add)
+    local active = activeQuests()
+    local focus = settings.focusOnly and (Q.preview or focusedQuest())
+    if focus and not active[focus] and log.IsOnQuest and log.IsOnQuest(focus) then active[focus] = "" end
+    local native = {}
+    for _, pin in ipairs(log.GetQuestsOnMap(map) or {}) do
+        if pin.questID and pin.x and pin.y then native[pin.questID] = pin end
+    end
+    -- The game shades kill and loot areas itself while "Quest objectives on the map" is on.
+    local covered = settings.hideCovered and not (GetCVarBool and GetCVarBool("questPOI") == false)
+    local count, missing = 0, 0
+    for id, title in pairs(active) do
+        count = count + 1
+        local quest = db.Exists(id)
+        if not quest then missing = missing + 1 end
+        if title == "" then title = db.name(id) or ("Quest " .. id) end
+        local ready = readyForTurnIn(id)
+        local selected = not settings.focusOnly or id == focus
+        local showObjectives = not ready and selected and settings.objectives
+        local placed = false
+        local function put(kind, zone, x, y, source, text, index)
+            if zone ~= map then return end
+            if kind ~= "incomplete" then placed = true end
+            if covered and native[id] and (kind == "monster" or kind == "item") then return end
+            add(kind, x, y, id, title, source, text, index)
+        end
+        if quest and (ready and settings.turnins or not ready and selected and settings.incomplete) then
+            Q.Givers(db.finishedBy(id), function(zone, x, y, name)
+                put(ready and "turnin" or "incomplete", zone, x, y, name)
+            end)
+        end
+        if showObjectives and quest then objectives(id, put) end
+        local pin = native[id]
+        if not placed and pin and (ready and settings.turnins or showObjectives) then
+            put(ready and "turnin" or "event", map, pin.x, pin.y, "Quest map location")
+        end
+    end
+    if settings.available then Q.Available(map, active, settings, add) end
+    return count, missing
+end
