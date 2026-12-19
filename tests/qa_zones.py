@@ -1,0 +1,71 @@
+from pathlib import Path
+s=Path(__file__).with_name("qa_test.py").read_text()
+exec(s[:s.index("l.execute(b'''\ndrain()")])
+l.execute(b'''
+drain()
+local function noop() end
+local zones={
+ [1415]={mapID=1415,mapType=2,name="Eastern Kingdoms"},
+ [1429]={mapID=1429,mapType=3,name="Elwynn Forest"},
+ [1436]={mapID=1436,mapType=3,name="Westfall"},
+ [1413]={mapID=1413,mapType=3,name="The Barrens"},
+ [100]={mapID=100,mapType=4,name="Mine",parentMapID=1429},
+}
+C_Map.GetMapInfo=function(id) return zones[id] end
+C_Map.GetMapChildrenInfo=function()return {zones[1429],zones[1436]} end
+C_Map.GetMapRectOnMap=function(m)if m==1429 then return .2,.4,.5,.7 else return .7,.8,.2,.4 end end
+local watch={7,33,12,62,88888,98765}
+ready[33]=true
+C_QuestLog.GetNumQuestWatches=function()return #watch end
+C_QuestLog.GetQuestIDForQuestWatchIndex=function(i)return watch[i] end
+C_QuestLog.GetHeaderIndexForQuest=function(id)if id==98765 then return 1 end end
+C_QuestLog.GetInfo=function()return {title="Westfall",isHeader=true}end
+GetQuestUiMapID=function(id)
+ if id==62 then return 100 elseif id==88888 then return 1413 elseif id>=90000 and id~=98765 then return 1429 end
+end
+local q=Q.ContinentPoints(1415)
+assert(#q[1429].lines==3 and q[1429].ready and #q[1436].lines==2 and not q[1413])
+assert(math.abs(q[1429].x-.3)<.001 and math.abs(q[1429].y-.6)<.001)
+print("PASS watch list grouped, subzone, QuestDB and header fallback, ready turn-ins and other continent excluded")
+local list,clicked,card
+local ns={Journal={frame={IsVisible=function()return true end},ShowQuest=function(id) clicked=id end},Tracker={view={}},Data={Quest=function(id)return {id=id}end},Details={Show=function(q)card=q.id end}}
+DaylightUI.GetModule=function()return {enabled=true,ns=ns} end
+DaylightUI.Style={Shell=noop,Accent=function()return 1,1,1 end}
+local function make()
+ local t={visible=true}
+ t.SetScript=function(self,k,f)self[k]=f end
+ t.Hide=function(self)if self.visible then self.visible=false;if self.OnHide then self:OnHide()end end end
+ t.Show=function(self)self.visible=true end
+ t.SetShown=function(self,v) self.visible=v end
+ t.SetText=function(self,v)self.text=v end
+ t.IsMouseOver=function(self)return self.over end
+ t.CreateFontString=make;t.CreateTexture=make
+ for _,k in ipairs({"SetColorTexture","SetAllPoints","SetFont","SetVertexColor","SetPoint","SetSize","SetTexture","SetShadowOffset","SetShadowColor","SetTextColor","SetAlpha","ClearAllPoints","SetFrameStrata","SetWidth","SetHeight","SetClampedToScreen","EnableMouse","SetJustifyH","SetWordWrap","EnableMouseWheel"}) do t[k]=noop end
+ t.GetStringWidth=function(self)return #self.text*6 end
+ t.SetWidth=function(self,w)self.width=w end
+ t.SetHeight=function(self,h)self.height=h end
+ return t
+end
+CreateFrame=function(kind,name,parent) local f=make();if parent==WorldMapFrame then list=f end;return f end
+function WorldMapFrame:AcquirePin(template,p,s)
+ local f=CreateFromMixins(DaylightQuestAssistantPinMixin,make());f:OnLoad();f:OnAcquired(p,s);table.insert(pins,f)
+end
+map=1415;provider:RefreshAllData();assert(#pins==2)
+local marker=pins[1].point.ready and pins[1] or pins[2]
+assert(marker.count.text==3 and marker.iconSize==18)
+marker:OnMouseEnter();marker:OnMouseLeave();list:OnUpdate(.1);list.over=true;list:OnUpdate(.5)
+assert(list.width<302 and list.height==82)
+assert(list.visible and list.rows[2].ready.visible);list.rows[2]:OnClick();assert(clicked==33 and not list.visible)
+ns.Journal.frame.IsVisible=function()return false end
+marker:OnMouseEnter();list.rows[1]:OnClick();assert(card==7)
+for i=1,15 do watch[#watch+1]=90000+i end
+event(nil,"QUEST_WATCH_LIST_CHANGED");drain();for _,f in ipairs(pins) do if f.point.ready then marker=f end end
+assert(marker.count.text==18)
+marker.point.lines[18].title=string.rep("X",40)
+marker:OnMouseEnter();assert(list.width==260 and list.height==244);list:OnMouseWheel(-20);assert(list.rows[12].questID==90015 and list.width==260)
+list.rows[12]:OnClick();assert(card==90015)
+marker:OnMouseEnter();list.over=false;list:OnUpdate(.2);assert(not list.visible)
+marker:OnMouseEnter();settings.continents=false;provider:RefreshAllData();assert(not list.visible and #pins==0)
+settings.continents=true;watch={};provider:RefreshAllData();assert(#pins==0)
+print("PASS one badge per zone, hover handoff, journal and detail card, scroll through 18, hide, toggle, no watches")
+''')

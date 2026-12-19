@@ -1,0 +1,4 @@
+# Test tooling installed locally (see tests/README.md)
+tests/quest-lua/
+__pycache__/
+tests/*.png
