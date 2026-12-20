@@ -78,6 +78,35 @@ function Q.ClearHover()
     preview(nil)
 end
 
+local function wowhead(parent, id)
+    local button = parent.questAssistantWowhead
+    if not button then
+        button = CreateFrame("Button", nil, parent)
+        parent.questAssistantWowhead = button
+        local style = DaylightUI.Style
+        local text = style.Text(button, style.SIZE.small, "CENTER")
+        text:SetPoint("CENTER")
+        text:SetText("Wowhead")
+        style.InkText(text, "pop")
+        button:SetSize(text:GetStringWidth() + 8, math.max(20, text:GetStringHeight() + 4))
+        button:SetScript("OnEnter", function() style.InkText(text, "VALUE") end)
+        button:SetScript("OnLeave", function() style.InkText(text, "pop") end)
+        button:SetScript("OnClick", function(self)
+            -- Cards opened from a map sit above Daylight's copy dialog.
+            local details = ns.Details
+            if details and parent == details.card and parent:GetFrameStrata() == "FULLSCREEN_DIALOG" then
+                details.Close()
+            end
+            if ns.Clicks and ns.Clicks.Do and ns.Clicks.WOWHEAD then
+                return ns.Clicks.Do("wowhead", { id = self.questID })
+            end
+            DaylightUI.Widgets.Prompt("Wowhead link (Ctrl+C copies it):", "https://www.wowhead.com/forever/quest=" .. self.questID)
+        end)
+    end
+    button.questID = id
+    return button
+end
+
 function Q.EnableHover()
     local quests = DaylightUI:GetModule("Quests")
     ns = quests and quests.ns
@@ -87,5 +116,25 @@ function Q.EnableHover()
         api.Hook(ns.Clicks, "OnEnter", function(row) preview(questID(row)) end)
         api.Hook(ns.Clicks, "OnLeave", function() preview(nil) end)
     end
-    if ns.Journal then api.Hook(ns.Journal, "Spot", preview) end
+    if ns.Details then
+        api.Hook(ns.Details, "Show", function(q)
+            local card = ns.Details.card
+            if not card then return end
+            local link = wowhead(card, q.id)
+            -- Details.Show rebuilds the height on every quest.
+            card:SetHeight(card:GetHeight() + link:GetHeight())
+            link:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", ns.Details.PAD - 4, 5)
+        end)
+    end
+    if ns.Journal then
+        api.Hook(ns.Journal, "Spot", preview)
+        api.Hook(ns.Journal, "FillQuest", function()
+            local page = ns.Journal.frame and ns.Journal.frame.quest
+            local back = page and page.stack.pools.back
+            local id = ns.Journal.S.quest
+            if id and back and back[1] then
+                wowhead(back[1], id):SetPoint("RIGHT", back[1], "RIGHT", 0, 0)
+            end
+        end)
+    end
 end

@@ -108,4 +108,35 @@ marker:OnMouseEnter();list.over=false;list:OnUpdate(.2);assert(not list.visible)
 marker:OnMouseEnter();settings.continents=false;provider:RefreshAllData();assert(not list.visible and #pins==0)
 settings.continents=true;watch={};provider:RefreshAllData();assert(#pins==0)
 print("PASS one badge per zone, hover handoff, journal and detail card, scroll through 18, hide, toggle, no watches")
+local back, hooks, url = make(), {}
+ns.Journal.frame.quest={stack={pools={back={back}}}}
+ns.Journal.S={quest=789}
+ns.Details.PAD=12
+detail.GetHeight=function(self)return self.height end
+detail.SetHeight=function(self,h)self.height=h end
+ns.Details.Close=function()detail:OnHide()end
+DaylightUI.API={For=function()return {Hook=function(_,name,fn)hooks[name]=fn end}end}
+DaylightUI.Style.SIZE={small=12}
+DaylightUI.Style.InkText=noop
+DaylightUI.Style.Text=function()local t=make();t.GetStringHeight=function()return 12 end;return t end
+DaylightUI.Widgets={Prompt=function(_,link)url=link end}
+CreateFrame=function()
+ local b=make()
+ b.SetSize=function(self,w,h)self.height=h end
+ b.GetHeight=detail.GetHeight
+ return b
+end
+Q.EnableHover()
+hooks.FillQuest()
+local journalLink=back.questAssistantWowhead
+journalLink:OnClick();assert(url=="https://www.wowhead.com/forever/quest=789")
+local picked
+ns.Clicks={WOWHEAD="https://www.wowhead.com/forever/quest=",Do=function(k,q)assert(k=="wowhead");picked=q.id end}
+ns.Journal.S.quest=33;hooks.FillQuest();journalLink:OnClick();assert(picked==33)
+for _,id in ipairs({7,90015}) do
+ detail.height=200;hooks.Show({id=id})
+ detail.questAssistantWowhead:OnClick()
+ assert(picked==id and detail.height==220)
+end
+print("PASS Wowhead links follow both quest views and fall back to the Forever URL")
 ''')
