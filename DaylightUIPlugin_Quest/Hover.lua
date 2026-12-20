@@ -133,7 +133,13 @@ function Q.EnableHover()
             local back = page and page.stack.pools.back
             local id = ns.Journal.S.quest
             if id and back and back[1] then
-                wowhead(back[1], id):SetPoint("RIGHT", back[1], "RIGHT", 0, 0)
+                local top = wowhead(back[1], id)
+                top:SetPoint("RIGHT", back[1], "RIGHT", 0, 0)
+                local row = page.stack:Piece("questAssistantWowhead", function(parent)
+                    return CreateFrame("Frame", nil, parent)
+                end, top:GetHeight(), 6)
+                wowhead(row, id):SetPoint("LEFT", row, "LEFT", -4, 0)
+                page.stack:End()
             end
         end)
     end
