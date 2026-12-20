@@ -64,7 +64,7 @@ local marker=pins[1].point.ready and pins[1] or pins[2]
 assert(marker.count.text==3 and marker.iconSize==18)
 marker:OnMouseEnter();marker:OnMouseLeave();list:OnUpdate(.1);list.over=true;list:OnUpdate(.5)
 assert(list.width<302 and list.height==82)
-assert(list.visible and list.rows[2].ready.visible);list.rows[2]:OnClick()
+assert(list.visible and not list.rows[1].ready.visible and list.rows[2].ready.visible);list.rows[2]:OnClick()
 assert(card==33 and not clicked and list.visible and detail.strata=="FULLSCREEN_DIALOG")
 detail:OnHide();assert(detail.strata=="MEDIUM")
 ns.Tracker.view=nil;marker:OnMouseEnter();list.rows[2]:OnClick();assert(clicked==33)
@@ -99,15 +99,15 @@ C_QuestLog.GetInfo=function()return {title="Flight quest",level=42}end
 Q.module.ShowFlightList(flight,{33,90015},"Turn in",glow)
 assert(list.side=="RIGHT")
 assert(list.parent==TaxiFrame and list.title.text=="Turn in" and list.rows[1].title.text=="[42] Flight quest")
-assert(list.rows[2].title.text=="Quest 90015" and not list.rows[1].ready.visible)
+assert(list.rows[2].title.text=="Quest 90015" and list.rows[1].ready.visible and not list.rows[2].ready.visible)
 list.rows[1]:OnClick();assert(card==33 and list.visible)
 list:OnUpdate(.5);list.rows[2]:OnClick();assert(card==90015 and list.visible)
 assert(detail.anchor=="TOPLEFT" and detail.edge=="TOPRIGHT" and detail.x==10)
 left=450
 local nextFlight=make();nextFlight.GetLeft=function()return 40 end
 nextFlight.GetBottom=function()return 400 end
-Q.module.ShowFlightList(nextFlight,{33},"Quests here",glow)
-assert(list.side=="TOP" and glow.visible)
+Q.module.ShowFlightList(nextFlight,{7},"Quests here",glow)
+assert(list.side=="TOP" and glow.visible and not list.rows[1].ready.visible)
 assert(list.owner==nextFlight and list.title.text=="Quests here" and not list.rows[2].visible)
 list.rows[1]:OnClick()
 assert(detail.anchor=="TOPRIGHT" and detail.edge=="TOPLEFT" and detail.x==-10)

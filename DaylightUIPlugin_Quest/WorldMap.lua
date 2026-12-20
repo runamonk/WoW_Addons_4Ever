@@ -162,9 +162,8 @@ local function showList(pin, point, parent)
             row.title:SetWordWrap(false)
             row.ready = row:CreateTexture(nil, "ARTWORK")
             row.ready:SetPoint("RIGHT", -4, 0)
-            row.ready:SetSize(17, 17)
-            row.ready:SetTexture(media .. "turnin.png")
-            row.ready:SetVertexColor(unpack(gold))
+            row.ready:SetSize(15, 15)
+            row.ready:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
             row:SetScript("OnClick", openQuest)
             list.rows[i] = row
         end

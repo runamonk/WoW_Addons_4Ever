@@ -93,6 +93,7 @@ local function readyForTurnIn(id)
 end
 
 function Q.BadgeLine(id, ready)
+    if ready == nil then ready = readyForTurnIn(id) end
     local index = log.GetLogIndexForQuestID and log.GetLogIndexForQuestID(id)
     local info = index and log.GetInfo(index)
     local title = info and info.title or log.GetTitleForQuestID and log.GetTitleForQuestID(id)
