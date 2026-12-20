@@ -62,7 +62,7 @@ assert(marker.count.text==3 and marker.iconSize==18)
 marker:OnMouseEnter();marker:OnMouseLeave();list:OnUpdate(.1);list.over=true;list:OnUpdate(.5)
 assert(list.width<302 and list.height==82)
 assert(list.visible and list.rows[2].ready.visible);list.rows[2]:OnClick()
-assert(card==33 and not clicked and not list.visible and detail.strata=="FULLSCREEN_DIALOG")
+assert(card==33 and not clicked and list.visible and detail.strata=="FULLSCREEN_DIALOG")
 detail:OnHide();assert(detail.strata=="MEDIUM")
 ns.Tracker.view=nil;marker:OnMouseEnter();list.rows[2]:OnClick();assert(clicked==33)
 ns.Tracker.view={}
@@ -73,7 +73,11 @@ event(nil,"QUEST_WATCH_LIST_CHANGED");drain();for _,f in ipairs(pins) do if f.po
 assert(marker.count.text==18)
 marker.point.lines[18].title=string.rep("X",40)
 marker:OnMouseEnter();assert(list.width==260 and list.height==244);list:OnMouseWheel(-20);assert(list.rows[12].questID==90015 and list.width==260)
-list.rows[12]:OnClick();assert(card==90015)
+list.rows[12]:OnClick();assert(card==90015 and list.visible and list.offset==6)
+list.rows[11]:OnClick();assert(card==90014 and list.visible and list.offset==6)
+local other=pins[1]==marker and pins[2] or pins[1]
+other:OnMouseEnter()
+assert(list.owner==other and list.offset==0 and list.title.text=="Westfall" and not list.rows[3].visible)
 local function scale()return 1 end
 local left=50
 TaxiFrame={GetEffectiveScale=scale,GetLeft=function()return left end,GetRight=function()return left+500 end}
@@ -90,10 +94,14 @@ C_QuestLog.GetInfo=function()return {title="Flight quest",level=42}end
 Q.module.ShowFlightList(flight,{33,90015},"Turn in")
 assert(list.parent==TaxiFrame and list.title.text=="Turn in" and list.rows[1].title.text=="[42] Flight quest")
 assert(list.rows[2].title.text=="Quest 90015" and not list.rows[1].ready.visible)
-list.rows[1]:OnClick();assert(card==33 and not list.visible)
+list.rows[1]:OnClick();assert(card==33 and list.visible)
+list:OnUpdate(.5);list.rows[2]:OnClick();assert(card==90015 and list.visible)
 assert(detail.anchor=="TOPLEFT" and detail.edge=="TOPRIGHT" and detail.x==10)
 left=450
-Q.module.ShowFlightList(flight,{33},"Turn in");list.rows[1]:OnClick()
+local nextFlight=make();nextFlight.GetCenter=flight.GetCenter
+Q.module.ShowFlightList(nextFlight,{33},"Quests here")
+assert(list.owner==nextFlight and list.title.text=="Quests here" and not list.rows[2].visible)
+list.rows[1]:OnClick()
 assert(detail.anchor=="TOPRIGHT" and detail.edge=="TOPLEFT" and detail.x==-10)
 detail.anchor="tracker";marker:OnMouseEnter();list.rows[1]:OnClick();assert(detail.anchor=="tracker")
 marker:OnMouseEnter();list.over=false;list:OnUpdate(.2);assert(not list.visible)

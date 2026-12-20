@@ -69,7 +69,6 @@ end
 local list, hookedCard, previousStrata
 local function openQuest(button)
     local id = button.questID
-    list:Hide()
     local mod = DaylightUI:GetModule("Quests")
     local ns = mod and mod.enabled and mod.ns
     local journal = ns and ns.Journal
@@ -211,6 +210,7 @@ function Pin:OnMouseEnter()
     if not point then return end
     Q.HoverPin(self)
     if point.zone then return showList(self, point, WorldMapFrame) end
+    if list and list.owner then list:Hide() end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     for i, line in ipairs(point.lines) do
         if i > 8 then
