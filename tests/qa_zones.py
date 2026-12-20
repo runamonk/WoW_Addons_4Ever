@@ -114,6 +114,9 @@ assert(detail.anchor=="TOPRIGHT" and detail.edge=="TOPLEFT" and detail.x==-10)
 nextFlight.GetBottom=function()return 20 end
 Q.module.ShowFlightList(nextFlight,{33},"Quests here",glow)
 assert(list.side=="BOTTOM")
+nextFlight.onRight=true;nextFlight.GetRight=function()return 58 end
+Q.module.ShowFlightList(nextFlight,{33},"Quests here",glow)
+assert(list.side=="LEFT" and glow.visible)
 list.over=false;list:OnUpdate(.2);assert(not glow.visible)
 detail.anchor="tracker";marker:OnMouseEnter();list.rows[1]:OnClick();assert(detail.anchor=="tracker")
 marker:OnMouseEnter();list.over=false;list:OnUpdate(.2);assert(not list.visible)

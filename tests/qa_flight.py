@@ -14,7 +14,12 @@ local function obj()
     if k == "IsShown" then return function(s) return true end end
     if k == "GetFrameLevel" then return function() return 5 end end
     if k == "SetText" then return function(s, v) s.text = v end end
-    if k == "SetPoint" then return function(s, _, a) s.anchor = a end end
+    if k == "SetPoint" then return function(s, _, a, _, x, y) s.anchor = a;s.dx=x;s.dy=y end end
+    if k == "GetEffectiveScale" then return function()return 1 end end
+    if k == "GetCenter" then return function(s)return s.x,s.y end end
+    if k == "GetWidth" or k == "GetHeight" then return function()return 20 end end
+    if k == "GetLeft" or k == "GetBottom" then return function()return 0 end end
+    if k == "GetRight" or k == "GetTop" then return function()return 400 end end
     if k == "SetScript" then return function(s, n, f) s[n] = f end end
     if k == "CreateTexture" or k == "CreateFontString" then return function() return obj() end end
     return function() end
@@ -43,6 +48,9 @@ C_TaxiMap = {
   GetTaxiNodesForMap = function() return { { nodeID = 1, position = pos(.1, .1) }, { nodeID = 2, position = pos(.5, .55) }, { nodeID = 3, position = pos(.9, .85) } } end,
 }
 for i = 1, 3 do _G["TaxiButton" .. i] = obj() end
+TaxiButton1.x,TaxiButton1.y=50,50
+TaxiButton2.x,TaxiButton2.y=150,200
+TaxiButton3.x,TaxiButton3.y=184,188
 -- Log: 1 active with a spot near FP2, 2 active with no spot (Barrens), 3 ready near FP3,
 -- 4 active filed under Durotar with no spot (no flight point there).
 local log = { { isHeader = true, title = "Barrens" }, { questID = 1 }, { questID = 2 }, { questID = 3 },
@@ -72,6 +80,19 @@ got = table.concat(got, " ")
 io.write("badges ", got, "\\n")
 -- FP2 gets quest 1 (spot) and quest 2 (zone middle .5,.5 is nearest FP2); FP3 gets turn-in 3; quest 4 nowhere; FP1 nothing.
 assert(got == "2:1,2 3:3", got)
+local function checkPositions()
+ local occupied={TaxiButton1,TaxiButton2,TaxiButton3}
+ for _,f in ipairs(frames) do
+  if f.shown and rawget(f,"quests") then
+   local x,y=f.anchor.x+f.dx,f.anchor.y+f.dy
+   assert(x>=9 and x<=391 and y>=9 and y<=391)
+   for _,r in ipairs(occupied) do assert(math.abs(x-r.x)>=22 or math.abs(y-r.y)>=22,"overlap") end
+   occupied[#occupied+1]={x=x,y=y}
+  end
+ end
+ assert(#occupied==5)
+end
+checkPositions()
 local shown={}
 local flightModule=DaylightUI.GetModule()
 local turnIn=TaxiButton3
@@ -93,6 +114,10 @@ for _,f in ipairs(frames) do
  if f.shown and rawget(f,"quests") then f:OnEnter();count=count+1 end
 end
 assert(count==2)
+checkPositions()
+TaxiButton2.x,TaxiButton2.y=10,10
+ev.OnEvent();checkPositions()
+io.write("PASS crowded flight points, paired badges and map edges stay clear\\n")
 io.write("PASS adjacent and stacked badges highlight their assigned flight point\\n")
 io.write("PASS one flight point per quest, zone-middle fallback, turn-in kept, no-flight-point zone skipped\\n")
 ''')

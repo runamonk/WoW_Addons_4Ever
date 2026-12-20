@@ -1,4 +1,4 @@
--- Flight map quests: when the flight master's map opens, badges sit to the left of
+-- Flight map quests: when the flight master's map opens, badges sit beside
 -- the flight points. Gold counts quests ready to hand in nearest that flight point
 -- (in its zone when there's one); brown counts unfinished quests whose objectives are
 -- nearest it. Each quest shows at one flight point only.
@@ -165,7 +165,7 @@ local function showTip(pin)
     if assistant and assistant.enabled and assistant.ShowFlightList then
         return assistant.ShowFlightList(pin, pin.quests, pin.title or "Turn in", glow)
     end
-    GameTooltip:SetOwner(pin, "ANCHOR_LEFT")
+    GameTooltip:SetOwner(pin, pin.onRight and "ANCHOR_RIGHT" or "ANCHOR_LEFT")
     GameTooltip:AddLine(pin.title or "Turn in")
     for _, id in ipairs(pin.quests) do
         GameTooltip:AddLine(C_QuestLog.GetTitleForQuestID(id) or ("Quest " .. id), 1, 1, 1)
@@ -228,6 +228,34 @@ local function getZonePin(i)
     return p
 end
 
+-- Keep each pair together. Try the usual left side first, then nearby gaps.
+local gap = 4
+local directions = { {-1,0}, {1,0}, {0,1}, {0,-1}, {-1,1}, {-1,-1}, {1,1}, {1,-1} }
+local function place(node, occupied, pair)
+    local w = pair and PIN + gap + ZPIN or PIN
+    local function fits(x, y)
+        if x - w/2 < overlay:GetLeft() or x + w/2 > overlay:GetRight()
+            or y - PIN/2 < overlay:GetBottom() or y + PIN/2 > overlay:GetTop() then return false end
+        for _, r in ipairs(occupied) do
+            if r ~= node and math.abs(x - r.x) < (w + r.w)/2 + gap and math.abs(y - r.y) < (PIN + r.h)/2 + gap then
+                return false
+            end
+        end
+        return true
+    end
+    for extra = 0, 2 * (PIN + gap), PIN + gap do
+        for _, dir in ipairs(directions) do
+            local dx = dir[1] * ((node.w + w)/2 + gap + extra)
+            local dy = dir[2] * ((node.h + PIN)/2 + gap + extra)
+            local x, y = node.x + dx, node.y + dy
+            if fits(x, y) then
+                occupied[#occupied + 1] = { x = x, y = y, w = w, h = PIN }
+                return dx, dy
+            end
+        end
+    end
+end
+
 local function draw()
     if glow then glow:Hide() end
     for _, p in ipairs(pins) do p:Hide() end
@@ -244,13 +272,20 @@ local function draw()
     local b1 = _G.TaxiButton1
     overlay:SetFrameLevel(math.max(1, (b1 and b1:GetFrameLevel() or TaxiFrame:GetFrameLevel() + 2) - 1))
     -- The flight points on the map, where they are on the continent and their zone.
-    local where, points = contNodes(cont), {}
+    local where, points, occupied = contNodes(cont), {}, {}
     for _, node in ipairs(C_TaxiMap.GetAllTaxiNodes(taxiMap) or {}) do
         local b = node.slotIndex and _G["TaxiButton" .. node.slotIndex]
         local pos = node.nodeID and where[node.nodeID]
-        if b and b:IsShown() and pos then
-            local x, y = pos:GetXY()
-            points[#points + 1] = { b = b, x = x, y = y, zone = zoneAt(cont, pos), done = {}, active = {} }
+        if b and b:IsShown() then
+            -- Reserve even buttons without continent coordinates.
+            local scale = b:GetEffectiveScale() / overlay:GetEffectiveScale()
+            local cx, cy = b:GetCenter()
+            local rect = { x = cx * scale, y = cy * scale, w = b:GetWidth() * scale, h = b:GetHeight() * scale }
+            occupied[#occupied + 1] = rect
+            if pos then
+                local x, y = pos:GetXY()
+                points[#points + 1] = { b = b, rect = rect, x = x, y = y, zone = zoneAt(cont, pos), done = {}, active = {} }
+            end
         end
     end
     if #points == 0 then return end
@@ -281,29 +316,32 @@ local function draw()
         end
     end
     local ng, nz = 0, 0
-    -- Left of the flight point: turn-ins (gold) next to it, then active (brown).
     for _, pt in ipairs(points) do
-        local anchor = pt.b
-        if #pt.done > 0 then
+        local dx, dy
+        if #pt.done > 0 or #pt.active > 0 then
+            dx, dy = place(pt.rect, occupied, #pt.done > 0 and #pt.active > 0)
+        end
+        if dx and #pt.done > 0 then
             ng = ng + 1
             local p = getPin(ng)
+            p.onRight = dx > 0
             p.flightPoint = pt.b
             p.quests = pt.done
             p.count:SetText(#pt.done)
             p:ClearAllPoints()
-            p:SetPoint("RIGHT", anchor, "LEFT", -3, 0)
+            p:SetPoint("CENTER", pt.b, "CENTER", dx + (#pt.active > 0 and (ZPIN + gap)/2 or 0), dy)
             p:Show()
-            anchor = p
         end
         local list = pt.active
-        if #list > 0 then
+        if dx and #list > 0 then
             nz = nz + 1
             local p = getZonePin(nz)
+            p.onRight = dx > 0
             p.flightPoint = pt.b
             p.quests = list
             p.count:SetText(#list)
             p:ClearAllPoints()
-            p:SetPoint("RIGHT", anchor, "LEFT", -3, 0)
+            p:SetPoint("CENTER", pt.b, "CENTER", dx - (#pt.done > 0 and (PIN + gap)/2 or 0), dy)
             p:Show()
         end
     end

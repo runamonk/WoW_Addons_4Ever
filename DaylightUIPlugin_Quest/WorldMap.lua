@@ -195,13 +195,21 @@ local function showList(pin, point, parent)
     end
     list:SetWidth(math.min(302, math.max(136, math.ceil(width))))
     list:ClearAllPoints()
-    -- Flight buttons sit to the right of their badges. Leave them visible.
-    if parent == TaxiFrame and pin:GetLeft() * pin:GetEffectiveScale() < list:GetWidth() * list:GetEffectiveScale() then
+    -- Open away from the flight button, including badges moved to its right.
+    local right = parent == TaxiFrame and pin.onRight
+    local room
+    if right then
+        room = UIParent:GetWidth() * UIParent:GetEffectiveScale() - pin:GetRight() * pin:GetEffectiveScale()
+    elseif parent == TaxiFrame then
+        room = pin:GetLeft() * pin:GetEffectiveScale()
+    end
+    if room and room < list:GetWidth() * list:GetEffectiveScale() then
         if pin:GetBottom() * pin:GetEffectiveScale() >= (list:GetHeight() + 5) * list:GetEffectiveScale() then
             list:SetPoint("TOP", pin, "BOTTOM", 0, -5)
         else
             list:SetPoint("BOTTOM", pin, "TOP", 0, 5)
         end
+    elseif right then list:SetPoint("LEFT", pin, "RIGHT")
     elseif parent == TaxiFrame or point.x > 0.5 then list:SetPoint("RIGHT", pin, "LEFT")
     else list:SetPoint("LEFT", pin, "RIGHT") end
     fillList(0)
