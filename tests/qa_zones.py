@@ -50,6 +50,9 @@ local function make()
  t.GetStringWidth=function(self)return #self.text*6 end
  t.SetWidth=function(self,w)self.width=w end
  t.SetHeight=function(self,h)self.height=h end
+ t.GetWidth=function(self)return self.width end
+ t.GetHeight=function(self)return self.height end
+ t.GetEffectiveScale=function()return 1 end
  return t
 end
 CreateFrame=function(kind,name,parent) local f=make();if parent==WorldMapFrame then list=f end;return f end
@@ -88,21 +91,30 @@ detail.ClearAllPoints=function(self)self.anchor=nil end
 detail.SetPoint=function(self,side,parent,edge,x,y)
  assert(parent==TaxiFrame and y==0);self.anchor=side;self.edge=edge;self.x=x
 end
-local flight=make();flight.GetCenter=function()return 700,500 end
+local flight=make();flight.GetLeft=function()return 700 end
+local glow=make()
+list.SetPoint=function(self,side)self.side=side end
 C_QuestLog.GetLogIndexForQuestID=function(id)if id==33 then return 2 end end
 C_QuestLog.GetInfo=function()return {title="Flight quest",level=42}end
-Q.module.ShowFlightList(flight,{33,90015},"Turn in")
+Q.module.ShowFlightList(flight,{33,90015},"Turn in",glow)
+assert(list.side=="RIGHT")
 assert(list.parent==TaxiFrame and list.title.text=="Turn in" and list.rows[1].title.text=="[42] Flight quest")
 assert(list.rows[2].title.text=="Quest 90015" and not list.rows[1].ready.visible)
 list.rows[1]:OnClick();assert(card==33 and list.visible)
 list:OnUpdate(.5);list.rows[2]:OnClick();assert(card==90015 and list.visible)
 assert(detail.anchor=="TOPLEFT" and detail.edge=="TOPRIGHT" and detail.x==10)
 left=450
-local nextFlight=make();nextFlight.GetCenter=flight.GetCenter
-Q.module.ShowFlightList(nextFlight,{33},"Quests here")
+local nextFlight=make();nextFlight.GetLeft=function()return 40 end
+nextFlight.GetBottom=function()return 400 end
+Q.module.ShowFlightList(nextFlight,{33},"Quests here",glow)
+assert(list.side=="TOP" and glow.visible)
 assert(list.owner==nextFlight and list.title.text=="Quests here" and not list.rows[2].visible)
 list.rows[1]:OnClick()
 assert(detail.anchor=="TOPRIGHT" and detail.edge=="TOPLEFT" and detail.x==-10)
+nextFlight.GetBottom=function()return 20 end
+Q.module.ShowFlightList(nextFlight,{33},"Quests here",glow)
+assert(list.side=="BOTTOM")
+list.over=false;list:OnUpdate(.2);assert(not glow.visible)
 detail.anchor="tracker";marker:OnMouseEnter();list.rows[1]:OnClick();assert(detail.anchor=="tracker")
 marker:OnMouseEnter();list.over=false;list:OnUpdate(.2);assert(not list.visible)
 marker:OnMouseEnter();settings.continents=false;provider:RefreshAllData();assert(not list.visible and #pins==0)

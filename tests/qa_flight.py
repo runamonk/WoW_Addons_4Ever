@@ -73,13 +73,26 @@ io.write("badges ", got, "\\n")
 -- FP2 gets quest 1 (spot) and quest 2 (zone middle .5,.5 is nearest FP2); FP3 gets turn-in 3; quest 4 nowhere; FP1 nothing.
 assert(got == "2:1,2 3:3", got)
 local shown={}
+local flightModule=DaylightUI.GetModule()
+local turnIn=TaxiButton3
 DaylightUI.GetModule=function(_,name)
+ if name=="FlightQuests" then return flightModule end
  assert(name=="QuestAssistant")
- return {enabled=true,ShowFlightList=function(pin,ids,title)
+ return {enabled=true,ShowFlightList=function(pin,ids,title,glow)
+  assert(glow.shown and glow.anchor==(title=="Turn in" and turnIn or TaxiButton2))
   assert(pin.quests==ids);shown[title]=table.concat(ids,",")
  end}
 end
 for _,f in ipairs(frames) do if f.shown and rawget(f,"quests") then f:OnEnter() end end
 assert(shown["Turn in"]=="3" and shown["Quests here"]=="1,2")
+turnIn=TaxiButton2
+C_QuestLog.GetQuestsOnMap=function()return {{questID=3,x=.5,y=.5}} end
+ev.OnEvent()
+local count=0
+for _,f in ipairs(frames) do
+ if f.shown and rawget(f,"quests") then f:OnEnter();count=count+1 end
+end
+assert(count==2)
+io.write("PASS adjacent and stacked badges highlight their assigned flight point\\n")
 io.write("PASS one flight point per quest, zone-middle fallback, turn-in kept, no-flight-point zone skipped\\n")
 ''')

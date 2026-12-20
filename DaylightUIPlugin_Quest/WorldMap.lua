@@ -177,11 +177,13 @@ local function showList(pin, point, parent)
             if self.away > 0.18 then self:Hide() end
         end)
         list:SetScript("OnHide", function(self)
+            if self.point and self.point.glow then self.point.glow:Hide() end
             Q.LeavePin(self.owner)
             self.owner, self.point = nil, nil
             self:Hide()
         end)
     else
+        if list.point and list.point.glow and list.point.glow ~= point.glow then list.point.glow:Hide() end
         list:SetParent(parent)
     end
     list.owner, list.point, list.away = pin, point, 0
@@ -193,16 +195,23 @@ local function showList(pin, point, parent)
     end
     list:SetWidth(math.min(302, math.max(136, math.ceil(width))))
     list:ClearAllPoints()
-    if point.x > 0.5 then list:SetPoint("RIGHT", pin, "LEFT")
+    -- Flight buttons sit to the right of their badges. Leave them visible.
+    if parent == TaxiFrame and pin:GetLeft() * pin:GetEffectiveScale() < list:GetWidth() * list:GetEffectiveScale() then
+        if pin:GetBottom() * pin:GetEffectiveScale() >= (list:GetHeight() + 5) * list:GetEffectiveScale() then
+            list:SetPoint("TOP", pin, "BOTTOM", 0, -5)
+        else
+            list:SetPoint("BOTTOM", pin, "TOP", 0, 5)
+        end
+    elseif parent == TaxiFrame or point.x > 0.5 then list:SetPoint("RIGHT", pin, "LEFT")
     else list:SetPoint("LEFT", pin, "RIGHT") end
     fillList(0)
     list:Show()
 end
 
-function Q.ShowFlightList(pin, ids, heading)
+function Q.ShowFlightList(pin, ids, heading, glow)
     local lines = {}
     for _, id in ipairs(ids) do lines[#lines + 1] = Q.BadgeLine(id) end
-    showList(pin, { heading = heading, lines = lines, x = pin:GetCenter() / UIParent:GetWidth() }, TaxiFrame)
+    showList(pin, { heading = heading, lines = lines, glow = glow }, TaxiFrame)
 end
 
 function Pin:OnMouseEnter()

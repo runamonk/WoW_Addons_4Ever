@@ -150,17 +150,34 @@ local function contNodes(cont)
     return out
 end
 
+local glow
 local function showTip(pin)
+    if not glow then
+        glow = overlay:CreateTexture(nil, "OVERLAY")
+        glow:SetAtlas("UI-QuestPoi-InnerGlow")
+        glow:SetSize(36, 36)
+        glow:SetBlendMode("ADD")
+    end
+    glow:ClearAllPoints()
+    glow:SetPoint("CENTER", pin.flightPoint, "CENTER")
+    glow:Show()
     local assistant = DaylightUI:GetModule("QuestAssistant")
     if assistant and assistant.enabled and assistant.ShowFlightList then
-        return assistant.ShowFlightList(pin, pin.quests, pin.title or "Turn in")
+        return assistant.ShowFlightList(pin, pin.quests, pin.title or "Turn in", glow)
     end
-    GameTooltip:SetOwner(pin, "ANCHOR_RIGHT")
+    GameTooltip:SetOwner(pin, "ANCHOR_LEFT")
     GameTooltip:AddLine(pin.title or "Turn in")
     for _, id in ipairs(pin.quests) do
         GameTooltip:AddLine(C_QuestLog.GetTitleForQuestID(id) or ("Quest " .. id), 1, 1, 1)
     end
     GameTooltip:Show()
+end
+
+local function leaveTip(pin)
+    if GameTooltip:IsOwned(pin) then
+        GameTooltip:Hide()
+        glow:Hide()
+    end
 end
 
 local function getPin(i)
@@ -181,7 +198,7 @@ local function getPin(i)
     dressCount(p.count)
     p:EnableMouse(true)
     p:SetScript("OnEnter", showTip)
-    p:SetScript("OnLeave", GameTooltip_Hide)
+    p:SetScript("OnLeave", leaveTip)
     pins[i] = p
     return p
 end
@@ -206,12 +223,13 @@ local function getZonePin(i)
     p.title = "Quests here"
     p:EnableMouse(true)
     p:SetScript("OnEnter", showTip)
-    p:SetScript("OnLeave", GameTooltip_Hide)
+    p:SetScript("OnLeave", leaveTip)
     zonePins[i] = p
     return p
 end
 
 local function draw()
+    if glow then glow:Hide() end
     for _, p in ipairs(pins) do p:Hide() end
     for _, p in ipairs(zonePins) do p:Hide() end
     if not (on() and TaxiFrame and TaxiFrame:IsShown()) then return end
@@ -269,6 +287,7 @@ local function draw()
         if #pt.done > 0 then
             ng = ng + 1
             local p = getPin(ng)
+            p.flightPoint = pt.b
             p.quests = pt.done
             p.count:SetText(#pt.done)
             p:ClearAllPoints()
@@ -280,6 +299,7 @@ local function draw()
         if #list > 0 then
             nz = nz + 1
             local p = getZonePin(nz)
+            p.flightPoint = pt.b
             p.quests = list
             p.count:SetText(#list)
             p:ClearAllPoints()
