@@ -39,6 +39,7 @@ local function make()
  local t={visible=true}
  t.SetScript=function(self,k,f)self[k]=f end
  t.SetParent=function(self,p)self.parent=p end
+ t.GetParent=function(self)return self.parent end
  t.Hide=function(self)if self.visible then self.visible=false;if self.OnHide then self:OnHide()end end end
  t.Show=function(self)self.visible=true end
  t.SetShown=function(self,v) self.visible=v end
@@ -73,7 +74,16 @@ assert(marker.count.text==18)
 marker.point.lines[18].title=string.rep("X",40)
 marker:OnMouseEnter();assert(list.width==260 and list.height==244);list:OnMouseWheel(-20);assert(list.rows[12].questID==90015 and list.width==260)
 list.rows[12]:OnClick();assert(card==90015)
-TaxiFrame={};UIParent={GetWidth=function()return 1000 end}
+local function scale()return 1 end
+local left=50
+TaxiFrame={GetEffectiveScale=scale,GetLeft=function()return left end,GetRight=function()return left+500 end}
+UIParent={GetWidth=function()return 1000 end,GetEffectiveScale=scale}
+detail.GetEffectiveScale=scale
+detail.GetWidth=function()return 280 end
+detail.ClearAllPoints=function(self)self.anchor=nil end
+detail.SetPoint=function(self,side,parent,edge,x,y)
+ assert(parent==TaxiFrame and y==0);self.anchor=side;self.edge=edge;self.x=x
+end
 local flight=make();flight.GetCenter=function()return 700,500 end
 C_QuestLog.GetLogIndexForQuestID=function(id)if id==33 then return 2 end end
 C_QuestLog.GetInfo=function()return {title="Flight quest",level=42}end
@@ -81,6 +91,11 @@ Q.module.ShowFlightList(flight,{33,90015},"Turn in")
 assert(list.parent==TaxiFrame and list.title.text=="Turn in" and list.rows[1].title.text=="[42] Flight quest")
 assert(list.rows[2].title.text=="Quest 90015" and not list.rows[1].ready.visible)
 list.rows[1]:OnClick();assert(card==33 and not list.visible)
+assert(detail.anchor=="TOPLEFT" and detail.edge=="TOPRIGHT" and detail.x==10)
+left=450
+Q.module.ShowFlightList(flight,{33},"Turn in");list.rows[1]:OnClick()
+assert(detail.anchor=="TOPRIGHT" and detail.edge=="TOPLEFT" and detail.x==-10)
+detail.anchor="tracker";marker:OnMouseEnter();list.rows[1]:OnClick();assert(detail.anchor=="tracker")
 marker:OnMouseEnter();list.over=false;list:OnUpdate(.2);assert(not list.visible)
 marker:OnMouseEnter();settings.continents=false;provider:RefreshAllData();assert(not list.visible and #pins==0)
 settings.continents=true;watch={};provider:RefreshAllData();assert(#pins==0)

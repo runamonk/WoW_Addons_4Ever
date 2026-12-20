@@ -90,6 +90,19 @@ local function openQuest(button)
                 previousStrata = card:GetFrameStrata()
                 card:SetFrameStrata("FULLSCREEN_DIALOG")
             end
+            -- Daylight resets the anchor each time it opens the card.
+            if card and TaxiFrame and list:GetParent() == TaxiFrame then
+                local gap = 10
+                local scale = TaxiFrame:GetEffectiveScale()
+                local left = TaxiFrame:GetLeft() * scale
+                local right = UIParent:GetWidth() * UIParent:GetEffectiveScale() - TaxiFrame:GetRight() * scale
+                card:ClearAllPoints()
+                if right < (card:GetWidth() + gap) * card:GetEffectiveScale() and left > right then
+                    card:SetPoint("TOPRIGHT", TaxiFrame, "TOPLEFT", -gap, 0)
+                else
+                    card:SetPoint("TOPLEFT", TaxiFrame, "TOPRIGHT", gap, 0)
+                end
+            end
             return
         end
     end
