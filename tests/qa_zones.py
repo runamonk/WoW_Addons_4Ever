@@ -34,7 +34,9 @@ local detail={strata="MEDIUM",GetFrameStrata=function(s)return s.strata end,
  SetFrameStrata=function(s,v)s.strata=v end,HookScript=function(s,k,f)assert(not s[k]);s[k]=f end}
 ns.Details.card=detail
 DaylightUI.GetModule=function()return {enabled=true,ns=ns} end
-DaylightUI.Style={Shell=noop,Accent=function()return 1,1,1 end}
+local switches=0
+DaylightUI.Style={Shell=noop,Accent=function()return 1,1,1 end,BackColor=function()return {.1,.1,.1}end,
+ LevelShell=function()switches=switches+1 end}
 local function make()
  local t={visible=true}
  t.SetScript=function(self,k,f)self[k]=f end
@@ -48,6 +50,7 @@ local function make()
  t.CreateFontString=make;t.CreateTexture=make
  for _,k in ipairs({"SetColorTexture","SetAllPoints","SetFont","SetVertexColor","SetPoint","SetSize","SetTexture","SetShadowOffset","SetShadowColor","SetTextColor","SetAlpha","ClearAllPoints","SetFrameStrata","SetWidth","SetHeight","SetClampedToScreen","EnableMouse","SetJustifyH","SetWordWrap","EnableMouseWheel"}) do t[k]=noop end
  t.GetStringWidth=function(self)return #self.text*6 end
+ t.SetColorTexture=function(self,r,g,b,a)self.opacity=a end
  t.SetWidth=function(self,w)self.width=w end
  t.SetHeight=function(self,h)self.height=h end
  t.GetWidth=function(self)return self.width end
@@ -55,7 +58,7 @@ local function make()
  t.GetEffectiveScale=function()return 1 end
  return t
 end
-CreateFrame=function(kind,name,parent) local f=make();if parent==WorldMapFrame then list=f end;return f end
+CreateFrame=function(kind,name,parent) local f=make();f.parent=parent;if parent==WorldMapFrame then list=f end;return f end
 function WorldMapFrame:AcquirePin(template,p,s)
  local f=CreateFromMixins(DaylightQuestAssistantPinMixin,make());f:OnLoad();f:OnAcquired(p,s);table.insert(pins,f)
 end
@@ -63,7 +66,7 @@ map=1415;provider:RefreshAllData();assert(#pins==2)
 local marker=pins[1].point.ready and pins[1] or pins[2]
 assert(marker.count.text==3 and marker.iconSize==18)
 marker:OnMouseEnter();marker:OnMouseLeave();list:OnUpdate(.1);list.over=true;list:OnUpdate(.5)
-assert(list.width<302 and list.height==82)
+assert(list.width<302 and list.height==82 and list.fill.opacity==.96)
 assert(list.visible and not list.rows[1].ready.visible and list.rows[2].ready.visible);list.rows[2]:OnClick()
 assert(card==33 and not clicked and list.visible and detail.strata=="FULLSCREEN_DIALOG")
 detail:OnHide();assert(detail.strata=="MEDIUM")
@@ -97,7 +100,7 @@ list.SetPoint=function(self,side)self.side=side end
 C_QuestLog.GetLogIndexForQuestID=function(id)if id==33 then return 2 end end
 C_QuestLog.GetInfo=function()return {title="Flight quest",level=42}end
 Q.module.ShowFlightList(flight,{33,90015},"Turn in",glow)
-assert(list.side=="RIGHT")
+assert(list.side=="RIGHT" and list.fill.opacity==.96 and switches==1)
 assert(list.parent==TaxiFrame and list.title.text=="Turn in" and list.rows[1].title.text=="[42] Flight quest")
 assert(list.rows[2].title.text=="Quest 90015" and list.rows[1].ready.visible and not list.rows[2].ready.visible)
 list.rows[1]:OnClick();assert(card==33 and list.visible)
@@ -119,6 +122,7 @@ Q.module.ShowFlightList(nextFlight,{33},"Quests here",glow)
 assert(list.side=="LEFT" and glow.visible)
 list.over=false;list:OnUpdate(.2);assert(not glow.visible)
 detail.anchor="tracker";marker:OnMouseEnter();list.rows[1]:OnClick();assert(detail.anchor=="tracker")
+assert(switches==2 and list.fill.opacity==.96)
 marker:OnMouseEnter();list.over=false;list:OnUpdate(.2);assert(not list.visible)
 marker:OnMouseEnter();settings.continents=false;provider:RefreshAllData();assert(not list.visible and #pins==0)
 settings.continents=true;watch={};provider:RefreshAllData();assert(#pins==0)

@@ -139,7 +139,11 @@ local function showList(pin, point, parent)
         list:SetFrameStrata("TOOLTIP")
         list:SetClampedToScreen(true)
         list:EnableMouse(true)
-        DaylightUI.Style.Shell(list, { window = true })
+        DaylightUI.Style.Shell(list, { window = true, noBackground = true })
+        -- Keep the fill on the popup's own layer when switching maps.
+        list.fill = list:CreateTexture(nil, "BACKGROUND")
+        list.fill:SetPoint("TOPLEFT", 1, -1)
+        list.fill:SetPoint("BOTTOMRIGHT", -1, 1)
         list.title = list:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         list.title:SetPoint("TOPLEFT", 9, -6)
         list.range = list:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -183,9 +187,14 @@ local function showList(pin, point, parent)
         end)
     else
         if list.point and list.point.glow and list.point.glow ~= point.glow then list.point.glow:Hide() end
-        list:SetParent(parent)
+        if list:GetParent() ~= parent then
+            list:SetParent(parent)
+            DaylightUI.Style.LevelShell(list)
+        end
     end
     list.owner, list.point, list.away = pin, point, 0
+    local color = DaylightUI.Style.BackColor()
+    list.fill:SetColorTexture(color[1], color[2], color[3], 0.96)
     list.title:SetText(point.heading or point.zone)
     local width = list.title:GetStringWidth() + (#point.lines > #list.rows and 92 or 20)
     for _, line in ipairs(point.lines) do
