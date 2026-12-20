@@ -66,19 +66,35 @@ function Pin:OnAcquired(point, size)
     self:SetPosition(point.x, point.y)
 end
 
-local list
+local list, hookedCard, previousStrata
 local function openQuest(button)
     local id = button.questID
     list:Hide()
     local mod = DaylightUI:GetModule("Quests")
     local ns = mod and mod.enabled and mod.ns
     local journal = ns and ns.Journal
-    if journal and journal.ShowQuest and journal.frame and journal.frame:IsVisible() then
-        return journal.ShowQuest(id)
-    end
     if ns and ns.Details and ns.Details.Show and ns.Tracker and ns.Tracker.view and ns.Data and ns.Data.Quest then
         local quest = ns.Data.Quest(id, nil, button.zone)
-        if quest then return ns.Details.Show(quest) end
+        if quest then
+            ns.Details.Show(quest)
+            -- Keep the tracker card above the map until it's dismissed.
+            local card = ns.Details.card
+            if card and card ~= hookedCard then
+                hookedCard = card
+                card:HookScript("OnHide", function(self)
+                    if previousStrata then self:SetFrameStrata(previousStrata) end
+                    previousStrata = nil
+                end)
+            end
+            if card and not previousStrata then
+                previousStrata = card:GetFrameStrata()
+                card:SetFrameStrata("FULLSCREEN_DIALOG")
+            end
+            return
+        end
+    end
+    if journal and journal.ShowQuest and journal.frame and journal.frame:IsVisible() then
+        return journal.ShowQuest(id)
     end
     if QuestLogPopupDetailFrame and QuestLogPopupDetailFrame.ShowQuest then
         QuestLogPopupDetailFrame:ShowQuest(id)
@@ -87,7 +103,7 @@ end
 
 local rowHeight = 18
 local function fillList(offset)
-    local point = list.owner.point
+    local point = list.point
     local n = #point.lines
     list.offset = math.max(0, math.min(offset, n - #list.rows))
     local visible = math.min(n, #list.rows)
@@ -105,9 +121,9 @@ local function fillList(offset)
     end
 end
 
-local function showList(pin)
+local function showList(pin, point, parent)
     if not list then
-        list = CreateFrame("Frame", nil, WorldMapFrame)
+        list = CreateFrame("Frame", nil, parent)
         list:SetFrameStrata("TOOLTIP")
         list:SetClampedToScreen(true)
         list:EnableMouse(true)
@@ -150,30 +166,38 @@ local function showList(pin)
         end)
         list:SetScript("OnHide", function(self)
             Q.LeavePin(self.owner)
-            self.owner = nil
+            self.owner, self.point = nil, nil
             self:Hide()
         end)
+    else
+        list:SetParent(parent)
     end
-    list.owner, list.away = pin, 0
-    list.title:SetText(pin.point.zone)
-    local width = list.title:GetStringWidth() + (#pin.point.lines > #list.rows and 92 or 20)
-    for _, line in ipairs(pin.point.lines) do
+    list.owner, list.point, list.away = pin, point, 0
+    list.title:SetText(point.heading or point.zone)
+    local width = list.title:GetStringWidth() + (#point.lines > #list.rows and 92 or 20)
+    for _, line in ipairs(point.lines) do
         list.measure:SetText(line.title)
         width = math.max(width, list.measure:GetStringWidth() + (line.ready and 37 or 20))
     end
     list:SetWidth(math.min(302, math.max(136, math.ceil(width))))
     list:ClearAllPoints()
-    if pin.point.x > 0.5 then list:SetPoint("RIGHT", pin, "LEFT")
+    if point.x > 0.5 then list:SetPoint("RIGHT", pin, "LEFT")
     else list:SetPoint("LEFT", pin, "RIGHT") end
     fillList(0)
     list:Show()
+end
+
+function Q.ShowFlightList(pin, ids, heading)
+    local lines = {}
+    for _, id in ipairs(ids) do lines[#lines + 1] = Q.BadgeLine(id) end
+    showList(pin, { heading = heading, lines = lines, x = pin:GetCenter() / UIParent:GetWidth() }, TaxiFrame)
 end
 
 function Pin:OnMouseEnter()
     local point = self.point
     if not point then return end
     Q.HoverPin(self)
-    if point.zone then return showList(self) end
+    if point.zone then return showList(self, point, WorldMapFrame) end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     for i, line in ipairs(point.lines) do
         if i > 8 then

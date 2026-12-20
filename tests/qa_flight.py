@@ -8,6 +8,7 @@ frames = {}
 local function obj()
   local o = { shown = false }
   return setmetatable(o, { __index = function(t, k)
+    if k == "title" then return nil end
     if k == "Show" then return function(s) s.shown = true end end
     if k == "Hide" then return function(s) s.shown = false end end
     if k == "IsShown" then return function(s) return true end end
@@ -71,5 +72,14 @@ got = table.concat(got, " ")
 io.write("badges ", got, "\\n")
 -- FP2 gets quest 1 (spot) and quest 2 (zone middle .5,.5 is nearest FP2); FP3 gets turn-in 3; quest 4 nowhere; FP1 nothing.
 assert(got == "2:1,2 3:3", got)
+local shown={}
+DaylightUI.GetModule=function(_,name)
+ assert(name=="QuestAssistant")
+ return {enabled=true,ShowFlightList=function(pin,ids,title)
+  assert(pin.quests==ids);shown[title]=table.concat(ids,",")
+ end}
+end
+for _,f in ipairs(frames) do if f.shown and rawget(f,"quests") then f:OnEnter() end end
+assert(shown["Turn in"]=="3" and shown["Quests here"]=="1,2")
 io.write("PASS one flight point per quest, zone-middle fallback, turn-in kept, no-flight-point zone skipped\\n")
 ''')

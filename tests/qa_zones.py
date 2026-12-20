@@ -24,16 +24,21 @@ GetQuestUiMapID=function(id)
  if id==62 then return 100 elseif id==88888 then return 1413 elseif id>=90000 and id~=98765 then return 1429 end
 end
 local q=Q.ContinentPoints(1415)
+assert(q[1429].lines[1].title:find("^%[%d+%] Kobold Camp Cleanup"))
 assert(#q[1429].lines==3 and q[1429].ready and #q[1436].lines==2 and not q[1413])
 assert(math.abs(q[1429].x-.3)<.001 and math.abs(q[1429].y-.6)<.001)
 print("PASS watch list grouped, subzone, QuestDB and header fallback, ready turn-ins and other continent excluded")
 local list,clicked,card
 local ns={Journal={frame={IsVisible=function()return true end},ShowQuest=function(id) clicked=id end},Tracker={view={}},Data={Quest=function(id)return {id=id}end},Details={Show=function(q)card=q.id end}}
+local detail={strata="MEDIUM",GetFrameStrata=function(s)return s.strata end,
+ SetFrameStrata=function(s,v)s.strata=v end,HookScript=function(s,k,f)assert(not s[k]);s[k]=f end}
+ns.Details.card=detail
 DaylightUI.GetModule=function()return {enabled=true,ns=ns} end
 DaylightUI.Style={Shell=noop,Accent=function()return 1,1,1 end}
 local function make()
  local t={visible=true}
  t.SetScript=function(self,k,f)self[k]=f end
+ t.SetParent=function(self,p)self.parent=p end
  t.Hide=function(self)if self.visible then self.visible=false;if self.OnHide then self:OnHide()end end end
  t.Show=function(self)self.visible=true end
  t.SetShown=function(self,v) self.visible=v end
@@ -55,7 +60,11 @@ local marker=pins[1].point.ready and pins[1] or pins[2]
 assert(marker.count.text==3 and marker.iconSize==18)
 marker:OnMouseEnter();marker:OnMouseLeave();list:OnUpdate(.1);list.over=true;list:OnUpdate(.5)
 assert(list.width<302 and list.height==82)
-assert(list.visible and list.rows[2].ready.visible);list.rows[2]:OnClick();assert(clicked==33 and not list.visible)
+assert(list.visible and list.rows[2].ready.visible);list.rows[2]:OnClick()
+assert(card==33 and not clicked and not list.visible and detail.strata=="FULLSCREEN_DIALOG")
+detail:OnHide();assert(detail.strata=="MEDIUM")
+ns.Tracker.view=nil;marker:OnMouseEnter();list.rows[2]:OnClick();assert(clicked==33)
+ns.Tracker.view={}
 ns.Journal.frame.IsVisible=function()return false end
 marker:OnMouseEnter();list.rows[1]:OnClick();assert(card==7)
 for i=1,15 do watch[#watch+1]=90000+i end
@@ -64,6 +73,14 @@ assert(marker.count.text==18)
 marker.point.lines[18].title=string.rep("X",40)
 marker:OnMouseEnter();assert(list.width==260 and list.height==244);list:OnMouseWheel(-20);assert(list.rows[12].questID==90015 and list.width==260)
 list.rows[12]:OnClick();assert(card==90015)
+TaxiFrame={};UIParent={GetWidth=function()return 1000 end}
+local flight=make();flight.GetCenter=function()return 700,500 end
+C_QuestLog.GetLogIndexForQuestID=function(id)if id==33 then return 2 end end
+C_QuestLog.GetInfo=function()return {title="Flight quest",level=42}end
+Q.module.ShowFlightList(flight,{33,90015},"Turn in")
+assert(list.parent==TaxiFrame and list.title.text=="Turn in" and list.rows[1].title.text=="[42] Flight quest")
+assert(list.rows[2].title.text=="Quest 90015" and not list.rows[1].ready.visible)
+list.rows[1]:OnClick();assert(card==33 and not list.visible)
 marker:OnMouseEnter();list.over=false;list:OnUpdate(.2);assert(not list.visible)
 marker:OnMouseEnter();settings.continents=false;provider:RefreshAllData();assert(not list.visible and #pins==0)
 settings.continents=true;watch={};provider:RefreshAllData();assert(#pins==0)

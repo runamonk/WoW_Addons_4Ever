@@ -8,6 +8,7 @@ DaylightUI:RegisterPlugin(addon, {
 
 local function enable(mod)
     Q.module = mod
+    mod.ShowFlightList = Q.ShowFlightList
     Q.EnableHover()
     Q.EnableMinimap()
     local events = CreateFrame("Frame")

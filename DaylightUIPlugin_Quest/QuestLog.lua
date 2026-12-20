@@ -92,6 +92,17 @@ local function readyForTurnIn(id)
     return ready
 end
 
+function Q.BadgeLine(id, ready)
+    local index = log.GetLogIndexForQuestID and log.GetLogIndexForQuestID(id)
+    local info = index and log.GetInfo(index)
+    local title = info and info.title or log.GetTitleForQuestID and log.GetTitleForQuestID(id)
+    title = title or db.name(id) or ("Quest " .. id)
+    local level = info and info.level
+    if not level or level <= 0 then level = db.questLevel(id) end
+    if level and level > 0 then title = ("[%d] %s"):format(level, title) end
+    return { id = id, title = title, ready = ready }
+end
+
 -- Use the watch list even when the tracker only shows the player's current zone.
 function Q.ContinentPoints(continent)
     local points, names, zones = {}, {}, {}
@@ -128,11 +139,7 @@ function Q.ContinentPoints(continent)
                 end
                 local point = points[map]
                 if point then
-                    local title = log.GetTitleForQuestID and log.GetTitleForQuestID(id)
-                    local index = not title and log.GetLogIndexForQuestID and log.GetLogIndexForQuestID(id)
-                    local info = index and log.GetInfo(index)
-                    if info then title = info.title end
-                    point.lines[#point.lines + 1] = { id = id, title = title or db.name(id) or ("Quest " .. id), ready = ready }
+                    point.lines[#point.lines + 1] = Q.BadgeLine(id, ready)
                     if ready then point.ready = true end
                 end
             end

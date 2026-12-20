@@ -151,6 +151,10 @@ local function contNodes(cont)
 end
 
 local function showTip(pin)
+    local assistant = DaylightUI:GetModule("QuestAssistant")
+    if assistant and assistant.enabled and assistant.ShowFlightList then
+        return assistant.ShowFlightList(pin, pin.quests, pin.title or "Turn in")
+    end
     GameTooltip:SetOwner(pin, "ANCHOR_RIGHT")
     GameTooltip:AddLine(pin.title or "Turn in")
     for _, id in ipairs(pin.quests) do
