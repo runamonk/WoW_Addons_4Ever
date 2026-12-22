@@ -6,7 +6,7 @@ local API = DaylightUI and DaylightUI.API
 -- (a secure snippet, so it works in a fight). Buttons are only built and
 -- placed out of combat; a change during a fight waits for it to end.
 
-local PAD, GAP = 4, 4
+local PAD, GAP = 0, 4
 local dock
 local groupButtons, flyouts = {}, {}
 local current = {}
@@ -51,29 +51,60 @@ end
 
 local function hideTip() GameTooltip:Hide() end
 
+-- The action bars' own button skin, while that module is on.
+local function barSkin()
+    local m = DaylightUI:GetModule("ActionBars")
+    return m and m.enabled and type(m.ns) == "table" and m.ns.Skin or nil
+end
+
 -- The look lives on a plain child, so it can slide and fade while the secure
--- button underneath stays put.
+-- button underneath stays put. It's a mouse-less Button because the bars'
+-- skin expects one; hovers are passed on to it.
 local function dress(b)
-    local a = CreateFrame("Frame", nil, b)
+    local a = CreateFrame("Button", nil, b)
     a:SetAllPoints()
+    a:EnableMouse(false)
     a.icon = a:CreateTexture(nil, "ARTWORK")
-    a.icon:SetPoint("TOPLEFT", 2, -2)
-    a.icon:SetPoint("BOTTOMRIGHT", -2, 2)
-    a.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     a.lit = a:CreateTexture(nil, "OVERLAY")
     a.lit:SetAllPoints(a.icon)
     a.lit:SetColorTexture(1, 1, 1, 0.12)
     a.lit:SetAlpha(0)
-    a.cd = CreateFrame("Cooldown", nil, a, "CooldownFrameTemplate")
-    a.cd:SetAllPoints(a.icon)
-    a.cd:SetHideCountdownNumbers(true)
+    a.cooldown = CreateFrame("Cooldown", nil, a, "CooldownFrameTemplate")
+    a.cooldown:SetAllPoints(a.icon)
     b.art = a
     b:RegisterForClicks("AnyUp")
     -- Left nil, the key-down CVar would make it ignore these up clicks.
     b:SetAttribute("useOnKeyDown", false)
-    b:HookScript("OnEnter", function() API.Light(a.lit, true) end)
-    b:HookScript("OnLeave", function() API.Light(a.lit, false) hideTip() end)
+    b:HookScript("OnEnter", function()
+        API.Light(a.lit, true)
+        local f = a:GetScript("OnEnter")
+        if f then f(a) end
+    end)
+    b:HookScript("OnLeave", function()
+        API.Light(a.lit, false)
+        local f = a:GetScript("OnLeave")
+        if f then f(a) end
+        hideTip()
+    end)
     return a
+end
+
+-- Same look as the action bars, or DUI's plain shell with the bars off.
+local function paintLook(a)
+    local Skin = barSkin()
+    if Skin and pcall(function()
+        Skin.SetOwn(a)
+        Skin.Apply(a)
+    end) then
+        a.lit:Hide()
+        return
+    end
+    a.lit:Show()
+    a.icon:ClearAllPoints()
+    a.icon:SetPoint("TOPLEFT", 2, -2)
+    a.icon:SetPoint("BOTTOMRIGHT", -2, 2)
+    a.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    API.Skin(a, { noBevel = true })
 end
 
 local function paintCooldown(cd, spell, item)
@@ -97,10 +128,10 @@ end
 function S.PaintCooldowns()
     for i, g in ipairs(current) do
         local b = groupButtons[i]
-        paintCooldown(b.art.cd, b.shown, g.item)
+        paintCooldown(b.art.cooldown, b.shown, g.item)
         if flyouts[i]:IsShown() then
             for _, fb in ipairs(flyouts[i].buttons) do
-                if fb:IsShown() then paintCooldown(fb.art.cd, fb.spellID) end
+                if fb:IsShown() then paintCooldown(fb.art.cooldown, fb.spellID) end
             end
         end
     end
@@ -162,8 +193,10 @@ local function makeGroup(i)
     b.index = i
     local a = dress(b)
     a.edge = a:CreateTexture(nil, "OVERLAY")
+    -- Count is where the bars' skin looks for a button's count.
     b.count = API.Text(a, "small", "RIGHT")
     b.count:SetPoint("BOTTOMRIGHT", -3, 3)
+    a.Count = b.count
     b:HookScript("OnEnter", groupTip)
 
     local fly = CreateFrame("Frame", nil, dock, "SecureHandlerBaseTemplate")
@@ -221,7 +254,7 @@ local function placeSpells(fly, b, g, size, dir)
         fb:SetPoint("TOPLEFT", fly, "TOPLEFT", dir.dx == 0 and 0 or (dir.dx > 0 and step or (#g.spells - k) * (size + GAP)),
             dir.dx ~= 0 and 0 or -(dir.dy < 0 and step or (#g.spells - k) * (size + GAP)))
         fb.art.icon:SetTexture(spellIcon(s.id))
-        API.Skin(fb.art, { noBevel = true })
+        paintLook(fb.art)
         fb:Show()
     end
     for k = #g.spells + 1, #fly.buttons do fly.buttons[k]:Hide() end
@@ -283,7 +316,7 @@ function S.Layout()
             b.art.edge:Show()
             placeSpells(fly, b, g, size, dir)
         end
-        API.Skin(b.art, { noBevel = true })
+        paintLook(b.art)
         b:Show()
     end
     for i = #current + 1, #groupButtons do
@@ -295,7 +328,6 @@ function S.Layout()
     local long = PAD * 2 + n * size + (n - 1) * GAP
     local short = PAD * 2 + size
     dock:SetSize(across and long or short, across and short or long)
-    API.Skin(dock, { window = true })
     dock:SetShown(#current > 0)
     S.PaintCounts()
     S.PaintCooldowns()
@@ -319,6 +351,10 @@ function S.Enable(me)
         return { "BOTTOM", UIParent, "BOTTOM", 0, 140 }
     end, { page = "Spellbox.main" })
     me.RegisterFade({ key = "dock", frames = function() return { dock } end })
+    -- Follow the bars' look; a frame later so the bars have taken it first.
+    local function later() C_Timer.After(0, S.Layout) end
+    me.On("StyleChanged", later)
+    me.On("SettingChanged", function(scope) if scope == "ActionBars" then later() end end)
 
     local events = CreateFrame("Frame")
     for _, e in ipairs({ "SPELLS_CHANGED", "PLAYER_REGEN_ENABLED", "BAG_UPDATE_DELAYED",
