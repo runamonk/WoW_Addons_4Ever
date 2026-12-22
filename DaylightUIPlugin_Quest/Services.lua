@@ -335,8 +335,6 @@ local function seat()
     button:ClearAllPoints()
     button:SetPoint("LEFT", anchor, "RIGHT", 4, 0)
     button:SetFrameLevel(anchor:GetFrameLevel() + 1)
-    button.search:SetHeight(size)
-    button.search:SetFrameLevel(anchor:GetFrameLevel() + 1)
 end
 
 local function paint(over)
@@ -398,9 +396,18 @@ function Q.ServiceButton()
                 Q.Refresh()
             end
         end })
-    box:SetSize(170, size)
-    box:SetPoint("LEFT", button, "RIGHT", 6, 0)
-    box:SetFrameLevel(10000)
+    -- At the right end of the map's breadcrumb bar, clear of the menu at its edge;
+    -- beside this button on a map without one.
+    local nav = map.NavBar
+    if nav and nav:GetHeight() > 0 then
+        box:SetSize(180, math.max(18, nav:GetHeight() - 8))
+        box:SetPoint("RIGHT", nav, "RIGHT", -40, 0)
+        box:SetFrameLevel(nav:GetFrameLevel() + 5)
+    else
+        box:SetSize(170, size)
+        box:SetPoint("LEFT", button, "RIGHT", 6, 0)
+        box:SetFrameLevel(10000)
+    end
     button.search = box
     map:HookScript("OnShow", function() C_Timer.After(0, seat) end)
     if map:IsShown() then C_Timer.After(0, seat) end
