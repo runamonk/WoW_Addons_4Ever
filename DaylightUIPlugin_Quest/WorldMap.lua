@@ -402,14 +402,18 @@ end
 -- UI's or another addon's) moves to the nearest free spot around it, with a line
 -- back to a dot on its real spot. Higher priority pins are placed first and keep
 -- their spot. Worked out on screen, so it's redone when the zoom settles.
-local GAP = 2       -- px kept free around each pin
-local RINGS = 4     -- how far out a pin may move, in pin widths
+local GAP = 1       -- px kept free around each pin
+local ART = 0.8     -- share of a pin's frame its art fills; only that must stay clear
+local RINGS = 8     -- how far out a pin may move, in half pin widths
 
+-- A frame's art on screen: its box shrunk to ART around the middle.
 local function box(f)
     local l, b, w, h = f:GetRect()
     if not l or not w or w <= 0 or h <= 0 then return end
     local s = f:GetEffectiveScale()
-    return l * s, b * s, (l + w) * s, (b + h) * s
+    local cx, cy = (l + w / 2) * s, (b + h / 2) * s
+    local hw, hh = w * s * ART / 2, h * s * ART / 2
+    return cx - hw, cy - hh, cx + hw, cy + hh
 end
 
 -- Small shown frames on the canvas, and inside its full-size layers (Daylight
@@ -491,7 +495,7 @@ function Q.Spread()
     for _, pin in ipairs(ours) do
         local p = pin.point
         local x, y = left + p.x * cw, top - p.y * ch
-        local half = pin:GetWidth() * pin:GetEffectiveScale() / 2 + GAP
+        local half = pin:GetWidth() * pin:GetEffectiveScale() * ART / 2 + GAP
         local function fits(cx, cy)
             local x1, y1, x2, y2 = cx - half, cy - half, cx + half, cy + half
             return x1 >= left and x2 <= left + cw and y1 >= top - ch and y2 <= top
@@ -500,7 +504,8 @@ function Q.Spread()
         local bx, by = x, y
         if not fits(x, y) then
             for ring = 1, RINGS do
-                local r, n, found = ring * half * 2, 8 * ring, false
+                -- Half a pin further out each ring, so it stops at the first clear spot.
+                local r, n, found = ring * half, 6 + 4 * ring, false
                 for k = 0, n - 1 do
                     -- Start straight up and go round, so pins fan out evenly.
                     local a = math.pi / 2 + k * 2 * math.pi / n
