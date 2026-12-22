@@ -89,13 +89,24 @@ local function dress(b)
     return a
 end
 
+-- The art must never take the mouse, or the secure button under it gets no
+-- clicks or drags. The skin hooks OnEnter/OnLeave on it, which can turn the
+-- mouse back on, so this runs after every skin.
+local function mouseOff(a)
+    a:EnableMouse(false)
+    if a.SetMouseMotionEnabled then a:SetMouseMotionEnabled(false) end
+    if a.SetMouseClickEnabled then a:SetMouseClickEnabled(false) end
+end
+
 -- Same look as the action bars, or DUI's plain shell with the bars off.
 local function paintLook(a)
     local Skin = barSkin()
-    if Skin and pcall(function()
+    local ok = Skin and pcall(function()
         Skin.SetOwn(a)
         Skin.Apply(a)
-    end) then
+    end)
+    mouseOff(a)
+    if ok then
         a.lit:Hide()
         return
     end
