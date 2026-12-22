@@ -32,12 +32,14 @@ local OPEN = [[
     return false
 ]]
 
--- A pick closes the fly-out and becomes the group's left-click.
+-- A pick closes the fly-out and becomes the group's left-click. A left-click
+-- casts it too; a right-click only picks it.
 local PICK = [[
     local fly = self:GetParent()
     fly:Hide()
     local g = fly:GetFrameRef("group")
     if g then g:SetAttribute("spell1", self:GetAttribute("spell")) end
+    if button == "RightButton" then return false end
 ]]
 
 local function spellIcon(id)
@@ -187,6 +189,7 @@ end
 local function spellTip(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetSpellByID(self.spellID)
+    GameTooltip:AddLine("Right-click to pick without casting", 0.8, 0.8, 0.8)
     GameTooltip:Show()
 end
 
@@ -341,6 +344,14 @@ local function makeGroup(i)
     b:RegisterForDrag("LeftButton")
     b:SetScript("OnDragStart", groupDrag)
     b:SetScript("OnDragStop", stopDrag)
+    -- A pick (cast or not) sets spell1 from the secure snippet; remember it
+    -- and show it on the button.
+    b:HookScript("OnAttributeChanged", function(self, name, value)
+        if name ~= "spell1" or type(value) ~= "number" or not self.key then return end
+        S.db.last[self.key] = value
+        self.shown = value
+        self.art.icon:SetTexture(spellIcon(value))
+    end)
 
     local fly = CreateFrame("Frame", nil, dock, "SecureHandlerBaseTemplate")
     fly:Hide()
@@ -361,13 +372,6 @@ local function makeSpell(fly)
     fb:RegisterForDrag("LeftButton")
     fb:SetScript("OnDragStart", function(self) spellDrag(self, fly) end)
     fb:SetScript("OnDragStop", stopDrag)
-    -- Remember the pick for the group's icon and its right-click.
-    fb:HookScript("OnClick", function(self)
-        local b = fly.group
-        S.db.last[b.key] = self.spellID
-        b.shown = self.spellID
-        b.art.icon:SetTexture(spellIcon(self.spellID))
-    end)
     SecureHandlerWrapScript(fb, "OnClick", dock, PICK)
     fly.buttons[#fly.buttons + 1] = fb
     return fb
