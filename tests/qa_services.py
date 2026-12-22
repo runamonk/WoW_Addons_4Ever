@@ -66,7 +66,17 @@ profs={186,171,nil,nil,185};a=active()
 print("  active, mining+alchemy:",a.alchemy,a.mining,a.tailoring,a.blacksmithing,a.cooking,a.fishing,a.firstaid)
 assert(a.alchemy and a.mining and not a.tailoring and not a.blacksmithing and a.cooking and a.fishing and a.firstaid)
 settings.track_tailoring=true;a=active();assert(a.tailoring)
-settings.track_tailoring=false;settings.trackActive=false;assert(next(active())==nil)
+settings.track_tailoring=false
+-- A quest marker on the trainer's spot (Eunice Burch, Undercity) must not swallow its pin.
+local notable=Q.Notable
+Q.Notable=function(map,s,add) notable(map,s,add) if map==1458 then add("repeatable",0.6214,0.4491,9999,"Some quest") end end
+local own
+for _,p in pairs(Q.MapPoints(1458)) do
+ if p.style.label=="Profession trainer" then for _,line in ipairs(p.lines) do if line.title=="Eunice Burch" then own=true end end end
+end
+Q.Notable=notable
+assert(own,"cooking trainer keeps its own pin beside a quest marker")
+settings.trackActive=false;assert(next(active())==nil)
 -- Vendors: off until picked, then every group turns up in the capitals.
 assert(count(find(1454),"vendor_repair")==0)
 local seen={}

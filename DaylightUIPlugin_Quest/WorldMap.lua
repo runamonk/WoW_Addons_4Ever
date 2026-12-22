@@ -18,15 +18,16 @@ local art = {
     rare       = { priority = 0, label = "Rare", icon = "rare", tint = { 0.82, 0.86, 0.92 } },
     rareelite  = { priority = 0, label = "Rare elite", icon = "rare", tint = { 0.82, 0.86, 0.92 } },
     named      = { priority = 0, label = "Named elite", icon = "named", tint = { 0.76, 0.56, 1 } },
-    mailbox      = { priority = 0, label = "Mailbox", icon = "mailbox" },
-    auction      = { priority = 0, label = "Auctioneer", icon = "auction" },
-    classtrainer = { priority = 0, label = "Class trainer", icon = "trainer" }, -- tinted by class (Services.lua)
-    proftrainer  = { priority = 0, label = "Profession trainer", icon = "profession" },
-    portaltrainer = { priority = 0, label = "Portal trainer", icon = "portal" },
-    pettrainer   = { priority = 0, label = "Pet trainer", icon = "pet" },
+    -- service: grouped only with its own kind, so a quest marker can't hide it.
+    mailbox      = { priority = 0, service = true, label = "Mailbox", icon = "mailbox" },
+    auction      = { priority = 0, service = true, label = "Auctioneer", icon = "auction" },
+    classtrainer = { priority = 0, service = true, label = "Class trainer", icon = "trainer" }, -- tinted by class (Services.lua)
+    proftrainer  = { priority = 0, service = true, label = "Profession trainer", icon = "profession" },
+    portaltrainer = { priority = 0, service = true, label = "Portal trainer", icon = "portal" },
+    pettrainer   = { priority = 0, service = true, label = "Pet trainer", icon = "pet" },
 }
 for _, v in ipairs(Q.vendors) do
-    art["vendor_" .. v.key] = { priority = 0, label = v.label, icon = v.icon }
+    art["vendor_" .. v.key] = { priority = 0, service = true, label = v.label, icon = v.icon }
 end
 Q.art = art
 
@@ -341,6 +342,7 @@ function Q.MapPoints(map, miniX, miniY)
         local style = art[kind] or art.event
         -- Group close spawns, keeping the most useful marker at its real position.
         local key = math.floor(x * cells) + math.floor(y * rows) * (cells + 1)
+        if style.service then key = kind .. key end
         local point = points[key]
         if not point then
             point = { lines = {}, seen = {}, style = style, x = x, y = y }
