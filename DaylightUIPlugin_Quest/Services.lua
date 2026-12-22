@@ -535,9 +535,27 @@ function Q.ServiceButton()
         box:SetPoint("RIGHT", nav, "RIGHT", -40, 0)
         box:SetFrameLevel(nav:GetFrameLevel() + 5)
         -- The bar is already Daylight's input shell: no second box inside it.
-        -- Only the accent outline is kept, lit on hover and while typing.
         if box.bg then box.bg:Hide() end
         if box.edge then box.edge:Hide() end
+        -- The bar's own outline lights instead of the box's (always round) one,
+        -- so it keeps the player's shape: grey under the mouse, the accent while
+        -- typing, like Daylight's dropdowns. Through the skins' kit, since the
+        -- bar's shell is one of its light ones.
+        local skins = DaylightUI:GetModule("Skins")
+        local Kit = skins and skins.enabled and type(skins.ns) == "table" and skins.ns.Kit
+        if Kit and Kit.ShellOf and Kit.Paint then
+            if box.lit then box.lit:Hide() end
+            local function light()
+                local s = Kit.ShellOf(nav)
+                if not s then return end
+                if box:HasFocus() then Kit.Paint(s, { DaylightUI.Style.Accent() })
+                elseif box:IsMouseOver() then Kit.Paint(s, Kit.ROW_HOVER)
+                else Kit.Paint(s, nil) end
+            end
+            for _, script in ipairs({ "OnEnter", "OnLeave", "OnEditFocusGained", "OnEditFocusLost", "OnHide" }) do
+                box:HookScript(script, light)
+            end
+        end
     else
         box:SetSize(170, size)
         box:SetPoint("LEFT", button, "RIGHT", 6, 0)
