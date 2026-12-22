@@ -9,16 +9,19 @@ DaylightUI:RegisterPlugin(addon, {
 
 DaylightUI:RegisterModule("Spellbox", {
     plugin = addon, label = "Spellbox",
-    defaults = { on = true, matchBars = true, size = 34, direction = "up", hearth = true, last = {}, order = {}, spells = {} },
+    defaults = { on = true, matchBar = "main", size = 34, direction = "up", hearth = true, last = {}, order = {}, spells = {} },
     options = { pages = {
         { id = "main", label = "Spellbox", desc = "Move the dock with Unlock frames.",
           groups = {
             { label = "Dock", items = {
                 { type = "toggle", key = "on", label = "Show the dock" },
-                { type = "toggle", key = "matchBars", label = "Match the action bars' size and spacing",
-                  desc = "Follows your first action buttons. Switch off to pick a size of your own." },
+                { type = "dropdown", key = "matchBar", label = "Size and spacing from",
+                  desc = "Takes that bar's button size, height and spacing, and follows them when they change.",
+                  values = { off = "My own size", main = "Bar 1", bar2 = "Bar 2", left = "Bar 3", right = "Bar 4",
+                             bar5 = "Bar 5", bar6 = "Bar 6", bar7 = "Bar 7", bar8 = "Bar 8" },
+                  order = { "main", "bar2", "left", "right", "bar5", "bar6", "bar7", "bar8", "off" } },
                 { type = "slider", key = "size", label = "Button size", min = 24, max = 48, step = 1, unit = "px",
-                  disabled = function(get) return get("matchBars") end },
+                  disabled = function(get) return get("matchBar") ~= "off" end },
                 { type = "dropdown", key = "direction", label = "Fly-outs open",
                   values = { up = "Up", down = "Down", left = "Left", right = "Right" },
                   order = { "up", "down", "left", "right" } },

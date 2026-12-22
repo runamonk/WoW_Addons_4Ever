@@ -105,6 +105,8 @@ local function paintLook(a)
     local Skin = barSkin()
     local ok = Skin and pcall(function()
         Skin.SetOwn(a)
+        -- Shorter or taller than wide: the skin crops the icon to fit.
+        if Skin.SetAspect then Skin.SetAspect(a, a.aspect ~= 1 and a.aspect or nil) end
         Skin.Apply(a)
     end)
     mouseOff(a)
@@ -393,23 +395,27 @@ local function paintEdge(a, dir)
     API.PaintAccent(e, 0.9, dir.dx == 0 and "HORIZONTAL" or "VERTICAL")
 end
 
-local function placeSpells(fly, b, g, size, dir)
+local function placeSpells(fly, b, g, w, h, dir)
+    local n = #g.spells
+    local one = (dir.dx == 0 and h or w) + GAP   -- one step along the fly-out
     for k, s in ipairs(g.spells) do
         local fb = fly.buttons[k] or makeSpell(fly)
         fb.spellID, fb.spellName = s.id, s.name
         fb:SetAttribute("spell", s.id)
-        fb:SetSize(size, size)
+        fb:SetSize(w, h)
+        fb.art.aspect = h / w
         fb:ClearAllPoints()
-        local step = (k - 1) * (size + GAP)
-        fb:SetPoint("TOPLEFT", fly, "TOPLEFT", dir.dx == 0 and 0 or (dir.dx > 0 and step or (#g.spells - k) * (size + GAP)),
-            dir.dx ~= 0 and 0 or -(dir.dy < 0 and step or (#g.spells - k) * (size + GAP)))
+        local step = (k - 1) * one
+        local back = (n - k) * one
+        fb:SetPoint("TOPLEFT", fly, "TOPLEFT", dir.dx == 0 and 0 or (dir.dx > 0 and step or back),
+            dir.dx ~= 0 and 0 or -(dir.dy < 0 and step or back))
         fb.art.icon:SetTexture(spellIcon(s.id))
         paintLook(fb.art)
         fb:Show()
     end
-    for k = #g.spells + 1, #fly.buttons do fly.buttons[k]:Hide() end
-    local long = #g.spells * size + (#g.spells - 1) * GAP
-    fly:SetSize(dir.dx == 0 and size or long, dir.dx == 0 and long or size)
+    for k = n + 1, #fly.buttons do fly.buttons[k]:Hide() end
+    local long = n * one - GAP
+    fly:SetSize(dir.dx == 0 and w or long, dir.dx == 0 and long or h)
     fly:ClearAllPoints()
     fly:SetPoint(dir.point, b, dir.rel, dir.dx * (GAP + 2), dir.dy * (GAP + 2))
 end
@@ -429,22 +435,21 @@ function S.Layout()
     local _, class = UnitClass("player")
     current = db.on and S.Build(class, db) or {}
     hadHearth = itemCount(S.HEARTHSTONE) > 0
-    local size = db.size
-    -- Action button 1's size on screen, in the dock's own scale.
-    local first = db.matchBars and API.GetActionButton(1, 1)
+    local w, h = db.size, db.size
     GAP = 4
-    if first and first:GetHeight() > 0 then
-        local k = first:GetEffectiveScale() / dock:GetEffectiveScale()
-        size = math.floor(first:GetHeight() * k + 0.5)
-        -- The bars' spacing: the step from button 1 to 2, less a button.
-        local second = API.GetActionButton(1, 2)
-        local x1, y1 = first:GetCenter()
-        local x2, y2
-        if second then x2, y2 = second:GetCenter() end
-        if x1 and x2 then
-            local step = math.max(math.abs(x2 - x1), math.abs(y2 - y1))
-            GAP = math.max(0, math.floor((step - first:GetHeight()) * k + 0.5))
-        end
+    -- The followed bar's own settings, as the bars lay themselves out: a
+    -- 45 px button at size %, height % of that, pad between, all in the bar
+    -- holder's units (it carries the bar's own scale).
+    local key = db.matchBar
+    local holder = key ~= "off" and API.GetActionBar(key)
+    local size = holder and API.GetSetting("ActionBars", "bars." .. key .. ".size")
+    if type(size) == "number" then
+        local k = holder:GetEffectiveScale() / dock:GetEffectiveScale()
+        local tall = tonumber(API.GetSetting("ActionBars", "bars." .. key .. ".height")) or 100
+        local pad = tonumber(API.GetSetting("ActionBars", "bars." .. key .. ".pad")) or 2
+        w = 45 * size / 100 * k
+        h = w * (tall > 0 and tall or 100) / 100
+        GAP = pad * k
     end
     local dir = DIRS[db.direction] or DIRS.up
     local across = dir.dx == 0
@@ -453,9 +458,10 @@ function S.Layout()
         local fly = flyouts[i]
         b.key = g.key
         fly.group = b
-        b:SetSize(size, size)
+        b:SetSize(w, h)
+        b.art.aspect = h / w
         b:ClearAllPoints()
-        local at = PAD + (i - 1) * (size + GAP)
+        local at = PAD + (i - 1) * ((across and w or h) + GAP)
         b:SetPoint("TOPLEFT", dock, "TOPLEFT", across and at or PAD, across and -PAD or -at)
         if g.item then
             -- Left-click only; a right-click on the dock never casts.
@@ -479,7 +485,7 @@ function S.Layout()
             b.art.icon:SetTexture(spellIcon(last))
             paintEdge(b.art, dir)
             b.art.edge:Show()
-            placeSpells(fly, b, g, size, dir)
+            placeSpells(fly, b, g, w, h, dir)
         end
         paintLook(b.art)
         b:Show()
@@ -490,9 +496,9 @@ function S.Layout()
     end
     dock:SetAttribute("count", #current)
     local n = math.max(1, #current)
-    local long = PAD * 2 + n * size + (n - 1) * GAP
-    local short = PAD * 2 + size
-    dock:SetSize(across and long or short, across and short or long)
+    local step = across and w or h
+    local long = PAD * 2 + n * step + (n - 1) * GAP
+    dock:SetSize(across and long or PAD * 2 + w, across and PAD * 2 + h or long)
     dock:SetShown(#current > 0)
     S.PaintCounts()
     S.PaintCooldowns()
@@ -516,10 +522,21 @@ function S.Enable(me)
         return { "BOTTOM", UIParent, "BOTTOM", 0, 140 }
     end, { page = "Spellbox.main" })
     me.RegisterFade({ key = "dock", frames = function() return { dock } end })
-    -- Follow the bars' look; a frame later so the bars have taken it first.
-    local function later() C_Timer.After(0, S.Layout) end
+    -- Follow the bars' look, size and scale; a frame later so the bars have
+    -- taken it first, and once however many changes came in that frame.
+    local queued = false
+    local function later()
+        if queued then return end
+        queued = true
+        C_Timer.After(0, function()
+            queued = false
+            S.Layout()
+        end)
+    end
     me.On("StyleChanged", later)
     me.On("SettingChanged", function(scope) if scope == "ActionBars" then later() end end)
+    -- A bar rescaled in Unlock frames (Daylight UI's own event, not in the API).
+    if DaylightUI.On then DaylightUI.On("MoverApplied", later) end
 
     local events = CreateFrame("Frame")
     for _, e in ipairs({ "SPELLS_CHANGED", "PLAYER_REGEN_ENABLED", "BAG_UPDATE_DELAYED",
