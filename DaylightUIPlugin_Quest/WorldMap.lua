@@ -408,6 +408,27 @@ local function draw(self)
     else
         points = Q.MapPoints(map)
     end
+    -- Names the search box suggests: from every pin of this map, before the filter.
+    local words = {}
+    local function word(s)
+        s = type(s) == "string" and s:match("^%s*(.-)%s*$")
+        if s and s ~= "" then words[s] = true end
+    end
+    for _, point in pairs(points) do
+        word(point.zone)
+        for _, line in ipairs(point.lines) do
+            word(line.title)
+            -- "Repair • Armorsmith": what it is, and its own title.
+            local label, at = line.label, 1
+            while type(label) == "string" do
+                local s, e = label:find(" • ", at, true)
+                word(label:sub(at, s and s - 1 or nil))
+                if not s then break end
+                at = e + 1
+            end
+        end
+    end
+    Q.searchWords = words
     for _, point in pairs(points) do
         if Q.Matches(point, Q.search) then self:GetMap():AcquirePin(template, point, Q.module.db.size) end
     end

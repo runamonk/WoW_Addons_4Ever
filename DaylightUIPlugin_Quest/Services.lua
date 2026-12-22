@@ -350,6 +350,133 @@ local function paint(over)
     button.icon:SetVertexColor(v, v, v)
 end
 
+-- Suggestions under the map search: names from this map's pins (Q.searchWords)
+-- holding what's typed, those starting with it first. Click one, or Up/Down
+-- then Tab or Enter.
+local SUGGEST, SUGGEST_ROW = 8, 22
+local suggest, picked = nil, 0
+
+local function hideSuggest()
+    if suggest then suggest:Hide() end
+end
+
+-- The typed part of a name in the accent.
+local function lit(name, q)
+    local s, e = name:lower():find(q, 1, true)
+    if not s then return name end
+    local r, g, b = DaylightUI.Style.Accent()
+    return name:sub(1, s - 1) .. ("|cff%02x%02x%02x"):format(r * 255, g * 255, b * 255)
+        .. name:sub(s, e) .. "|r" .. name:sub(e + 1)
+end
+
+local function markPicked()
+    for i, r in ipairs(suggest.rows) do r.hl:SetShown(i == picked or r:IsMouseOver()) end
+end
+
+local function choose(box, name)
+    hideSuggest()
+    if not name then return end
+    box:SetText(name)   -- its onChange filters the map
+    box:SetCursorPosition(#name)
+end
+
+local function buildSuggest(box)
+    local style = DaylightUI.Style
+    suggest = CreateFrame("Frame", nil, box)
+    suggest:SetFrameStrata("FULLSCREEN_DIALOG")
+    suggest:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 0, -6)
+    suggest:EnableMouse(true)
+    style.Shell(suggest)
+    suggest.rows = {}
+    for i = 1, SUGGEST do
+        local r = CreateFrame("Button", nil, suggest)
+        r:SetHeight(SUGGEST_ROW)
+        r:SetPoint("TOPLEFT", suggest, "TOPLEFT", 4, -4 - (i - 1) * SUGGEST_ROW)
+        r:SetPoint("RIGHT", suggest, "RIGHT", -4, 0)
+        r.hl = r:CreateTexture(nil, "BACKGROUND")
+        r.hl:SetAllPoints()
+        r.hl:SetColorTexture(1, 1, 1, 0.06)
+        r.hl:Hide()
+        r.text = style.Text(r, style.SIZE.body)
+        r.text:SetPoint("LEFT", r, "LEFT", 8, 0)
+        r.text:SetPoint("RIGHT", r, "RIGHT", -8, 0)
+        r.text:SetJustifyH("LEFT")
+        r.text:SetWordWrap(false)
+        style.InkText(r.text, "TEXT")
+        r:SetScript("OnEnter", markPicked)
+        r:SetScript("OnLeave", markPicked)
+        -- On the press, before the box loses focus and closes the list.
+        r:SetScript("OnMouseDown", function(self) choose(box, self.name) end)
+        suggest.rows[i] = r
+    end
+    suggest:Hide()
+end
+
+local function showSuggest(box)
+    local q = ((box:GetText() or ""):match("^%s*(.-)%s*$")):lower()
+    if q == "" or not Q.searchWords then return hideSuggest() end
+    local list, rest = {}, {}
+    for w in pairs(Q.searchWords) do
+        local l = w:lower()
+        if l ~= q then
+            local at = l:find(q, 1, true)
+            if at == 1 then list[#list + 1] = w elseif at then rest[#rest + 1] = w end
+        end
+    end
+    if #list + #rest == 0 then return hideSuggest() end
+    table.sort(list)
+    table.sort(rest)
+    for _, w in ipairs(rest) do list[#list + 1] = w end
+    if not suggest then buildSuggest(box) end
+    local n = math.min(SUGGEST, #list)
+    local width = box:GetWidth()
+    for i, r in ipairs(suggest.rows) do
+        r.name = i <= n and list[i] or nil
+        r:SetShown(r.name ~= nil)
+        if r.name then
+            r.text:SetText(lit(r.name, q))
+            width = math.max(width, r.text:GetStringWidth() + 32)
+        end
+    end
+    picked = 0
+    markPicked()
+    suggest:SetSize(math.min(width, 320), n * SUGGEST_ROW + 8)
+    DaylightUI.Style.Shell(suggest)   -- again after a resize
+    suggest:Show()
+end
+
+-- Up/Down move through the list, Tab or Enter take the marked name (Tab the
+-- first when none is marked).
+local function keys(box)
+    local function count()
+        local n = 0
+        for _, r in ipairs(suggest.rows) do if r:IsShown() then n = n + 1 end end
+        return n
+    end
+    local function open() return suggest and suggest:IsShown() end
+    box:SetScript("OnArrowPressed", function(_, key)
+        if not open() then return end
+        local n = count()
+        if key == "DOWN" then picked = picked % n + 1
+        elseif key == "UP" then picked = (picked - 2) % n + 1
+        else return end
+        markPicked()
+    end)
+    box:SetScript("OnTabPressed", function(self)
+        if open() then choose(self, suggest.rows[math.max(picked, 1)].name) end
+    end)
+    box:HookScript("OnEnterPressed", function(self)
+        if open() and picked > 0 then choose(self, suggest.rows[picked].name) end
+        hideSuggest()
+    end)
+    box:HookScript("OnEditFocusGained", showSuggest)
+    box:HookScript("OnEditFocusLost", function(self)
+        C_Timer.After(0.2, function()
+            if not self:HasFocus() then hideSuggest() end
+        end)
+    end)
+end
+
 function Q.ServiceButton()
     if button or not WorldMapFrame.ScrollContainer then return end
     local map = WorldMapFrame
@@ -387,15 +514,19 @@ function Q.ServiceButton()
         openMenu(self)
     end)
     -- A search box beside it: only pins whose tooltip mentions the words stay.
-    local box = DaylightUI.API.Input(map, { search = true, hint = "Search the map",
-        onChange = function(text)
+    local box
+    box = DaylightUI.API.Input(map, { search = true, hint = "Search the map",
+        onChange = function(text, user)
             text = strtrim(text or ""):lower()
             local q = text ~= "" and text or nil
             if q ~= Q.search then
                 Q.search = q
                 Q.Refresh()
             end
+            -- Typing suggests; a pick, Escape or the clear button closes the list.
+            if user then showSuggest(box) else hideSuggest() end
         end })
+    keys(box)
     -- At the right end of the map's breadcrumb bar, clear of the menu at its edge;
     -- beside this button on a map without one.
     local nav = map.NavBar
