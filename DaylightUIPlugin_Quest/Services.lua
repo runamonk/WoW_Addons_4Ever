@@ -329,11 +329,14 @@ local function seat()
     local anchor = corner()
     if not anchor or anchor == button.anchor then return end
     button.anchor = anchor
-    local size = math.max(20, math.min(40, anchor:GetHeight()))
+    -- The game draws its ring at about 70% of its button (measured in game:
+    -- 36 px of ring on a 51 px frame), so ours matches that, not the frame,
+    -- and sits closer to make up the margin.
+    local size = math.max(18, math.min(32, math.floor(anchor:GetHeight() * 0.7 + 0.5)))
     button:SetSize(size, size)
     button.icon:SetSize(size * 0.62, size * 0.62)
     button:ClearAllPoints()
-    button:SetPoint("LEFT", anchor, "RIGHT", 4, 0)
+    button:SetPoint("LEFT", anchor, "RIGHT", 0, 0)
     button:SetFrameLevel(anchor:GetFrameLevel() + 1)
 end
 
