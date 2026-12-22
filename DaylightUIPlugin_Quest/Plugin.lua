@@ -44,7 +44,7 @@ local defaults = {
     on = true, size = 20, objectives = true, focusOnly = true, hotspots = 2, turnins = true, incomplete = false,
     available = true, low = false, repeatable = true,
     minimap = true, miniSize = 16, hover = true, continents = true, rares = true, named = true, hideCovered = true,
-    trackMail = false, trackAuction = false, trackClass = false,
+    trackMail = false, trackAuction = false, trackClass = false, trackActive = false,
 }
 for _, p in ipairs(Q.professions) do defaults["track_" .. p.key] = false end
 for _, v in ipairs(Q.vendors) do defaults["vendor_" .. v.key] = false end

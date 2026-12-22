@@ -45,6 +45,28 @@ settings.track_mining=true;settings.track_alchemy=true
 org=find(1454)
 show(org,"proftrainer")
 assert(count(org,"proftrainer")>=2)
+-- Active: every trainer until two primaries are learned, then those two and all secondaries.
+for _,p in ipairs(Q.professions) do settings["track_"..p.key]=false end
+local profs={}
+function GetProfessions() return unpack(profs,1,6) end
+function GetProfessionInfo(i) return "x",nil,1,300,nil,0,i end
+local function active()
+ local got={}
+ for _,e in ipairs(find(1454)) do if e.kind=="proftrainer" then got[e.source]=true end end
+ local kinds={}
+ for t in pairs(got) do for _,p in ipairs(Q.professions) do for _,w in ipairs(p.match) do if t:find(w,1,true) then kinds[p.key]=true end end end end
+ return kinds
+end
+assert(next(active())==nil)
+settings.trackActive=true
+local a=active();print("  active, none learned:",a.alchemy,a.mining,a.tailoring,a.cooking,a.fishing)
+assert(a.alchemy and a.mining and a.tailoring and a.cooking and a.fishing)
+profs={186};a=active();assert(a.alchemy and a.tailoring and a.mining)
+profs={186,171,nil,nil,185};a=active()
+print("  active, mining+alchemy:",a.alchemy,a.mining,a.tailoring,a.blacksmithing,a.cooking,a.fishing,a.firstaid)
+assert(a.alchemy and a.mining and not a.tailoring and not a.blacksmithing and a.cooking and a.fishing and a.firstaid)
+settings.track_tailoring=true;a=active();assert(a.tailoring)
+settings.track_tailoring=false;settings.trackActive=false;assert(next(active())==nil)
 -- Vendors: off until picked, then every group turns up in the capitals.
 assert(count(find(1454),"vendor_repair")==0)
 local seen={}

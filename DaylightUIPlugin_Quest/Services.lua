@@ -4,20 +4,42 @@ local byMap = {}
 local indexing, indexed
 
 -- Profession by trainer title ("Expert Leatherworker", "Herbalist", "Physician").
+-- skill: the game's skill line id, to know which ones you have.
 Q.professions = {
-    { key = "alchemy", label = "Alchemy", match = { "Alchem" } },
-    { key = "blacksmithing", label = "Blacksmithing", match = { "Blacksmith", "Armorsmith", "Weaponsmith", "Armor Crafter", "Weapon Crafter" } },
-    { key = "enchanting", label = "Enchanting", match = { "Enchant" } },
-    { key = "engineering", label = "Engineering", match = { "Engineer" } },
-    { key = "leatherworking", label = "Leatherworking", match = { "Leather" } },
-    { key = "tailoring", label = "Tailoring", match = { "Tailor" } },
-    { key = "herbalism", label = "Herbalism", match = { "Herbalis" } },
-    { key = "mining", label = "Mining", match = { "Miner", "Mining" } },
-    { key = "skinning", label = "Skinning", match = { "Skinn" } },
-    { key = "cooking", label = "Cooking", match = { "Cook", "Butcher" } },
-    { key = "fishing", label = "Fishing", match = { "Fisher", "Fishing" } },
-    { key = "firstaid", label = "First Aid", match = { "First Aid", "Medic", "Physician", "Surgeon" } },
+    { key = "alchemy", label = "Alchemy", skill = 171, match = { "Alchem" } },
+    { key = "blacksmithing", label = "Blacksmithing", skill = 164, match = { "Blacksmith", "Armorsmith", "Weaponsmith", "Armor Crafter", "Weapon Crafter" } },
+    { key = "enchanting", label = "Enchanting", skill = 333, match = { "Enchant" } },
+    { key = "engineering", label = "Engineering", skill = 202, match = { "Engineer" } },
+    { key = "leatherworking", label = "Leatherworking", skill = 165, match = { "Leather" } },
+    { key = "tailoring", label = "Tailoring", skill = 197, match = { "Tailor" } },
+    { key = "herbalism", label = "Herbalism", skill = 182, match = { "Herbalis" } },
+    { key = "mining", label = "Mining", skill = 186, match = { "Miner", "Mining" } },
+    { key = "skinning", label = "Skinning", skill = 393, match = { "Skinn" } },
+    { key = "cooking", label = "Cooking", skill = 185, secondary = true, match = { "Cook", "Butcher" } },
+    { key = "fishing", label = "Fishing", skill = 356, secondary = true, match = { "Fisher", "Fishing" } },
+    { key = "firstaid", label = "First Aid", skill = 129, secondary = true, match = { "First Aid", "Medic", "Physician", "Surgeon" } },
 }
+
+-- "Active": the trainers you'd visit. Secondaries always; primaries all of
+-- them until you've picked two, then just those two.
+local function activeProfessions()
+    local known, primaries = {}, 0
+    if GetProfessions and GetProfessionInfo then
+        local list = { GetProfessions() }
+        for i = 1, table.maxn(list) do
+            if list[i] then
+                local skill = select(7, GetProfessionInfo(list[i]))
+                if skill then known[skill] = true end
+                if i <= 2 then primaries = primaries + 1 end
+            end
+        end
+    end
+    local show = {}
+    for _, p in ipairs(Q.professions) do
+        show[p.key] = p.secondary or primaries < 2 or known[p.skill] or false
+    end
+    return show
+end
 
 -- Vendors, in menu order. Services by NPC flag; the rest by the first title
 -- that matches ("Leather Armor Merchant", "Bartender"), vendors only.
@@ -137,14 +159,14 @@ end
 
 local keys = { mailbox = "trackMail", auction = "trackAuction", classtrainer = "trackClass",
     portaltrainer = "trackClass", pettrainer = "trackClass" }
-local function wanted(settings, e)
-    if e.prof then return settings["track_" .. e.prof] end
+local function wanted(settings, e, active)
+    if e.prof then return settings["track_" .. e.prof] or (active and active[e.prof]) end
     if e.vendor then return settings["vendor_" .. e.vendor] end
     return settings[keys[e.kind]]
 end
 
 function Q.TracksServices(settings)
-    if settings.trackMail or settings.trackAuction or settings.trackClass then return true end
+    if settings.trackMail or settings.trackAuction or settings.trackClass or settings.trackActive then return true end
     for _, p in ipairs(Q.professions) do
         if settings["track_" .. p.key] then return true end
     end
@@ -162,8 +184,9 @@ local function checked(key) return Q.module.db[key] == true end
 -- Two lists of switches side by side, in Daylight's menu look (W.OpenMenu
 -- holds one list). Services and vendors on the left, professions on the right.
 local titles = { head = "Track in this zone", vendors = "Vendors", profs = "Profession trainers" }
-local menuText = { trackMail = "Mailboxes", trackAuction = "Auction house", trackClass = "Class trainers" }
-local columns = { { "head", "trackMail", "trackAuction", "trackClass", "vendors" }, { "profs" } }
+local menuText = { trackMail = "Mailboxes", trackAuction = "Auction house", trackClass = "Class trainers",
+    trackActive = "Active" }
+local columns = { { "head", "trackMail", "trackAuction", "trackClass", "vendors" }, { "profs", "trackActive" } }
 for _, v in ipairs(Q.vendors) do
     table.insert(columns[1], "vendor_" .. v.key)
     menuText["vendor_" .. v.key] = v.label
@@ -350,8 +373,9 @@ end
 function Q.Services(map, settings, add)
     if not Q.TracksServices(settings) then return end
     Q.IndexServices()
+    local active = settings.trackActive and activeProfessions()
     for _, row in ipairs(byMap[map] or {}) do
         local e = row[1]
-        if wanted(settings, e) then add(e.kind, row[2], row[3], nil, e.name, e.title) end
+        if wanted(settings, e, active) then add(e.kind, row[2], row[3], nil, e.name, e.title) end
     end
 end
