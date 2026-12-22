@@ -107,17 +107,50 @@ local function toggle(key)
 end
 local function checked(key) return Q.module.db[key] == true end
 
-local function menu(_, root)
-    root:CreateTitle("Track in this zone")
-    root:CreateCheckbox("Mailboxes", checked, toggle, "trackMail")
-    root:CreateCheckbox("Auction house", checked, toggle, "trackAuction")
-    root:CreateCheckbox("Class trainers", checked, toggle, "trackClass")
-    local sub = root:CreateButton("Profession trainers")
-    for _, p in ipairs(Q.professions) do sub:CreateCheckbox(p.label, checked, toggle, "track_" .. p.key) end
+-- Daylight's own menu of switches. Blizzard's menu rebuilds its rows on every
+-- tick, and the skin redressing them made the whole list flash.
+local menuKeys = { "head", "trackMail", "trackAuction", "trackClass", "profs" }
+local menuText = { head = "Track in this zone", trackMail = "Mailboxes", trackAuction = "Auction house",
+    trackClass = "Class trainers", profs = "Profession trainers" }
+for _, p in ipairs(Q.professions) do
+    menuKeys[#menuKeys + 1] = "track_" .. p.key
+    menuText["track_" .. p.key] = p.label
+end
+local menuOpts = { keepOpen = true, rows = #menuKeys, checked = checked, titles = { head = true, profs = true } }
+local function openMenu(owner)
+    DaylightUI.Widgets.OpenMenu(owner, menuKeys, menuText, nil, function(key)
+        if not menuOpts.titles[key] then toggle(key) end
+    end, 180, menuOpts)
 end
 
--- A round button right of the map's waypoint button (the one that's always there).
+-- A round button right of the top one in the map's top-left stack (Forever's
+-- own buttons, which come and go by map). Found when the map opens.
 local button
+local function corner()
+    local map = WorldMapFrame
+    local left, top = map.ScrollContainer:GetLeft(), map.ScrollContainer:GetTop()
+    if not left then return end
+    local best
+    for _, o in ipairs(map.overlayFrames or {}) do
+        local l, t = o:IsShown() and o:GetLeft(), o:GetTop()
+        if l and t and l - left > -4 and l - left < 80 and top - t > -4 and top - t < 80
+            and (not best or t > best:GetTop()) then best = o end
+    end
+    return best
+end
+
+local function seat()
+    local anchor = corner()
+    if not anchor or anchor == button.anchor then return end
+    button.anchor = anchor
+    local size = math.max(20, math.min(40, anchor:GetHeight()))
+    button:SetSize(size, size)
+    button.icon:SetSize(size * 0.62, size * 0.62)
+    button:ClearAllPoints()
+    button:SetPoint("LEFT", anchor, "RIGHT", 4, 0)
+    button:SetFrameLevel(anchor:GetFrameLevel() + 1)
+end
+
 local function paint(over)
     local style = DaylightUI.Style
     local back = style.BackColor()
@@ -132,20 +165,14 @@ local function paint(over)
 end
 
 function Q.ServiceButton()
-    if button or not (MenuUtil and MenuUtil.CreateContextMenu) then return end
+    if button or not (DaylightUI.Widgets and DaylightUI.Widgets.OpenMenu) then return end
     local map = WorldMapFrame
-    local anchor = map.WorldMapTrackingPinButton
+    local size = 32
     button = CreateFrame("Button", nil, map)
-    local size = anchor and anchor:GetWidth() or 0
-    if size < 16 then size = 32 end
     button:SetSize(size, size)
-    if anchor then
-        button:SetPoint("LEFT", anchor, "RIGHT", 4, 0)
-        button:SetFrameLevel(anchor:GetFrameLevel() + 1)
-    else
-        button:SetPoint("TOPLEFT", map.ScrollContainer, "TOPLEFT", 8, -8)
-        button:SetFrameLevel(10000)
-    end
+    -- Until the map has shown: clear of the top-left button's spot.
+    button:SetPoint("TOPLEFT", map.ScrollContainer, "TOPLEFT", 52, -8)
+    button:SetFrameLevel(10000)
     local media = "Interface\\AddOns\\DaylightUI\\Media\\"
     button.disc = button:CreateTexture(nil, "BACKGROUND")
     button.disc:SetTexture(media .. "shape-circle.png")
@@ -171,8 +198,10 @@ function Q.ServiceButton()
     end)
     button:SetScript("OnClick", function(self)
         GameTooltip:Hide()
-        MenuUtil.CreateContextMenu(self, menu)
+        openMenu(self)
     end)
+    map:HookScript("OnShow", function() C_Timer.After(0, seat) end)
+    if map:IsShown() then C_Timer.After(0, seat) end
     -- Keep the ring lit while something is tracked.
     DaylightUI.On("SettingChanged", function(scope)
         if scope == "QuestAssistant" then paint(button:IsMouseOver()) end
