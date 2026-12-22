@@ -196,14 +196,34 @@ for _, p in ipairs(Q.professions) do
     menuText["track_" .. p.key] = p.label
 end
 
-local ROW, WIDTH = 26, 190
+local ROW, WIDTH, ICON = 26, 214, 18
 local popup, button
+
+-- The map pin's art for a row, so the list reads like the map. A profession
+-- shows its badge.
+local function rowArt(key)
+    if key == "trackMail" then return Q.art.mailbox end
+    if key == "trackAuction" then return Q.art.auction end
+    if key == "trackClass" then return Q.art.classtrainer end
+    if key == "trackActive" then return { icon = "profession" } end
+    if Q.art[key] then return Q.art[key] end   -- vendor_<key>
+    local p = key:match("^track_(.+)")
+    if p then return { icon = "prof-" .. p } end
+end
+
 local function paintPopup()
     local style = DaylightUI.Style
     for _, r in ipairs(popup.rows) do
         if r.heading then
             style.InkText(r.text, "pop")
         else
+            -- Painted each time: the class trainer's color is known only once indexed.
+            local a = rowArt(r.key)
+            r.icon:SetShown(a ~= nil)
+            if a then
+                r.icon:SetTexture(Q.media .. a.icon .. ".png")
+                r.icon:SetVertexColor(unpack(a.tint or { 1, 1, 1 }))
+            end
             local on = checked(r.key)
             r.check:SetShown(on)
             if on then r.check:SetVertexColor(style.Accent()) end
@@ -242,10 +262,14 @@ local function buildPopup()
             r:SetPoint("TOPLEFT", popup, "TOPLEFT", (c - 1) * WIDTH, -4 - (i - 1) * ROW)
             r.key, r.heading = key, titles[key] ~= nil
             r.text = style.Text(r, r.heading and style.SIZE.small or style.SIZE.body)
-            r.text:SetPoint("LEFT", r, "LEFT", 12, 0)
             if r.heading then
+                r.text:SetPoint("LEFT", r, "LEFT", 12, 0)
                 r.text:SetText(style.Upper(titles[key]))
             else
+                r.icon = r:CreateTexture(nil, "ARTWORK")
+                r.icon:SetSize(ICON, ICON)
+                r.icon:SetPoint("LEFT", r, "LEFT", 10, 0)
+                r.text:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
                 r.text:SetText(menuText[key])
                 style.InkText(r.text, "TEXT")
                 r.hl = r:CreateTexture(nil, "BACKGROUND")
