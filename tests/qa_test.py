@@ -34,7 +34,10 @@ function CreateFromMixins(...)
 SlashCmdList={}
 Enum={UIMapType={Zone=3,Continent=2}}
 C_Map={GetMapInfo=function(id)return {mapID=id,mapType=3} end}
-DaylightUI={RegisterPlugin=noop,RegisterModule=function(self,name,mod) settings=mod.defaults;mod.db=settings;mod:OnEnable() end}
+-- Quest checks run without the map services (on by default); shipped keeps the real defaults.
+DaylightUI={RegisterPlugin=noop,RegisterModule=function(self,name,mod)
+ shipped={};for k,v in pairs(mod.defaults) do shipped[k]=v end
+ settings=mod.defaults;settings.trackClass=false;settings.trackActive=false;mod.db=settings;mod:OnEnable() end}
 DaylightUI.GetModule=noop
 MapCanvasDataProviderMixin={GetMap=function() return WorldMapFrame end}
 local dummy=setmetatable({},{__index=function() return noop end})

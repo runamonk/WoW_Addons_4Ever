@@ -23,6 +23,8 @@ end
 local function is(e,kind) return e.kind==kind or (kind=="prof_" and e.kind:find("^prof_")) end
 local function count(r,kind) local n=0 for _,e in ipairs(r) do if is(e,kind) then n=n+1 end end return n end
 local function show(r,kind) for _,e in ipairs(r) do if is(e,kind) then print(" ",e.kind,e.title,e.source) end end end
+-- Class and Active profession tracking ship on; everything else off.
+assert(shipped.trackClass==true and shipped.trackActive==true and shipped.trackMail==false and shipped.vendor_repair==false)
 assert(#find(1454)==0)
 settings.trackMail=true;settings.trackAuction=true;settings.trackClass=true
 local org=find(1454)
