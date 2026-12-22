@@ -176,16 +176,31 @@ function Q.TracksServices(settings)
     return false
 end
 
+-- "fog" is Daylight's own map setting (window skins: show unexplored areas),
+-- not ours; the menu only flips it. Off when the skins are, or on a stitched map.
+local function fogOff()
+    local skins = DaylightUI:GetModule("Skins")
+    local open = DaylightUI.OpenMap
+    return not (skins and skins.enabled) or (open and open.Stitched and open.Stitched())
+end
+
 local function toggle(key)
+    if key == "fog" then
+        if not fogOff() then DaylightUI:Set("Skins", "mapReveal", DaylightUI:Get("Skins", "mapReveal") ~= true) end
+        return
+    end
     DaylightUI:Set("QuestAssistant", key, not Q.module.db[key])
 end
-local function checked(key) return Q.module.db[key] == true end
+local function checked(key)
+    if key == "fog" then return DaylightUI:Get("Skins", "mapReveal") == true end
+    return Q.module.db[key] == true
+end
 
 -- Two lists of switches side by side, in Daylight's menu look (W.OpenMenu
 -- holds one list). Services and vendors on the left, professions on the right.
-local titles = { head = "Track in this zone", vendors = "Vendors", profs = "Profession trainers" }
+local titles = { head = "Track in this zone", vendors = "Vendors", profs = "Profession trainers", map = "Map" }
 local menuText = { trackMail = "Mailboxes", trackAuction = "Auction house", trackClass = "Class trainers",
-    trackActive = "Active" }
+    trackActive = "Active", fog = "Hide fog of war" }
 local columns = { { "head", "trackMail", "trackAuction", "trackClass", "vendors" }, { "profs", "trackActive" } }
 for _, v in ipairs(Q.vendors) do
     table.insert(columns[1], "vendor_" .. v.key)
@@ -195,6 +210,8 @@ for _, p in ipairs(Q.professions) do
     table.insert(columns[2], "track_" .. p.key)
     menuText["track_" .. p.key] = p.label
 end
+table.insert(columns[2], "map")
+table.insert(columns[2], "fog")
 
 local ROW, WIDTH, ICON = 26, 214, 18
 local popup, button
@@ -227,6 +244,7 @@ local function paintPopup()
             local on = checked(r.key)
             r.check:SetShown(on)
             if on then r.check:SetVertexColor(style.Accent()) end
+            r:SetAlpha(r.key == "fog" and fogOff() and 0.4 or 1)
         end
     end
 end
