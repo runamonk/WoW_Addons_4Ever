@@ -159,31 +159,112 @@ local function toggle(key)
 end
 local function checked(key) return Q.module.db[key] == true end
 
--- Daylight's own menu of switches. Blizzard's menu rebuilds its rows on every
--- tick, and the skin redressing them made the whole list flash.
-local menuKeys = { "head", "trackMail", "trackAuction", "trackClass", "profs" }
-local menuText = { head = "Track in this zone", trackMail = "Mailboxes", trackAuction = "Auction house",
-    trackClass = "Class trainers", profs = "Profession trainers" }
-for _, p in ipairs(Q.professions) do
-    menuKeys[#menuKeys + 1] = "track_" .. p.key
-    menuText["track_" .. p.key] = p.label
-end
-menuKeys[#menuKeys + 1] = "vendors"
-menuText.vendors = "Vendors"
+-- Two lists of switches side by side, in Daylight's menu look (W.OpenMenu
+-- holds one list). Services and vendors on the left, professions on the right.
+local titles = { head = "Track in this zone", vendors = "Vendors", profs = "Profession trainers" }
+local menuText = { trackMail = "Mailboxes", trackAuction = "Auction house", trackClass = "Class trainers" }
+local columns = { { "head", "trackMail", "trackAuction", "trackClass", "vendors" }, { "profs" } }
 for _, v in ipairs(Q.vendors) do
-    menuKeys[#menuKeys + 1] = "vendor_" .. v.key
+    table.insert(columns[1], "vendor_" .. v.key)
     menuText["vendor_" .. v.key] = v.label
 end
-local menuOpts = { keepOpen = true, rows = #menuKeys, checked = checked, titles = { head = true, profs = true, vendors = true } }
+for _, p in ipairs(Q.professions) do
+    table.insert(columns[2], "track_" .. p.key)
+    menuText["track_" .. p.key] = p.label
+end
+
+local ROW, WIDTH = 26, 190
+local popup, button
+local function paintPopup()
+    local style = DaylightUI.Style
+    for _, r in ipairs(popup.rows) do
+        if r.heading then
+            style.InkText(r.text, "pop")
+        else
+            local on = checked(r.key)
+            r.check:SetShown(on)
+            if on then r.check:SetVertexColor(style.Accent()) end
+        end
+    end
+end
+
+local function buildPopup()
+    local style = DaylightUI.Style
+    -- Covers the screen under the popup: a click anywhere else closes it.
+    local catcher = CreateFrame("Button", nil, UIParent)
+    catcher:SetAllPoints(UIParent)
+    catcher:SetFrameStrata("FULLSCREEN_DIALOG")
+    catcher:RegisterForClicks("AnyUp")
+    catcher:SetScript("OnClick", catcher.Hide)
+    catcher:SetScript("OnUpdate", function(self)
+        if not button:IsVisible() then self:Hide() end
+    end)
+    catcher:Hide()
+    popup = CreateFrame("Frame", "DaylightQuestAssistantTrackMenu", catcher)
+    popup:SetFrameLevel(catcher:GetFrameLevel() + 5)
+    popup:EnableMouse(true)
+    popup:SetClampedToScreen(true)
+    style.Shell(popup)
+    popup.catcher = catcher
+    -- Escape closes it too.
+    table.insert(UISpecialFrames, "DaylightQuestAssistantTrackMenu")
+    popup:SetScript("OnHide", function() catcher:Hide() end)
+    popup.rows = {}
+    local tallest = 0
+    for c, keys in ipairs(columns) do
+        tallest = math.max(tallest, #keys)
+        for i, key in ipairs(keys) do
+            local r = CreateFrame("Button", nil, popup)
+            r:SetSize(WIDTH, ROW)
+            r:SetPoint("TOPLEFT", popup, "TOPLEFT", (c - 1) * WIDTH, -4 - (i - 1) * ROW)
+            r.key, r.heading = key, titles[key] ~= nil
+            r.text = style.Text(r, r.heading and style.SIZE.small or style.SIZE.body)
+            r.text:SetPoint("LEFT", r, "LEFT", 12, 0)
+            if r.heading then
+                r.text:SetText(style.Upper(titles[key]))
+            else
+                r.text:SetText(menuText[key])
+                style.InkText(r.text, "TEXT")
+                r.hl = r:CreateTexture(nil, "BACKGROUND")
+                r.hl:SetPoint("TOPLEFT", r, "TOPLEFT", 4, 0)
+                r.hl:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -4, 0)
+                r.hl:SetColorTexture(1, 1, 1, 0.06)
+                r.hl:Hide()
+                r.check = r:CreateTexture(nil, "ARTWORK")
+                r.check:SetTexture("Interface\\AddOns\\DaylightUI\\Media\\ui-check.png")
+                r.check:SetSize(14, 14)
+                r.check:SetPoint("RIGHT", r, "RIGHT", -10, 0)
+                r:SetScript("OnEnter", function(self) self.hl:Show() end)
+                r:SetScript("OnLeave", function(self) self.hl:Hide() end)
+                r:SetScript("OnClick", function(self)
+                    if DaylightUI.Sound then DaylightUI.Sound.Play("click") end
+                    toggle(self.key)
+                    paintPopup()
+                end)
+            end
+            popup.rows[#popup.rows + 1] = r
+        end
+    end
+    -- A faint line between the lists.
+    local line = popup:CreateTexture(nil, "ARTWORK")
+    line:SetColorTexture(1, 1, 1, 0.06)
+    line:SetWidth(1)
+    line:SetPoint("TOP", popup, "TOPLEFT", WIDTH, -8)
+    line:SetPoint("BOTTOM", popup, "BOTTOMLEFT", WIDTH, 8)
+    popup:SetSize(WIDTH * #columns, tallest * ROW + 8)
+end
+
 local function openMenu(owner)
-    DaylightUI.Widgets.OpenMenu(owner, menuKeys, menuText, nil, function(key)
-        if not menuOpts.titles[key] then toggle(key) end
-    end, 180, menuOpts)
+    if not popup then buildPopup() end
+    paintPopup()
+    popup:ClearAllPoints()
+    popup:SetPoint("TOPLEFT", owner, "BOTTOMLEFT", 0, -4)
+    popup.catcher:Show()
+    popup:Show()
 end
 
 -- A round button right of the top one in the map's top-left stack (Forever's
 -- own buttons, which come and go by map). Found when the map opens.
-local button
 local function corner()
     local map = WorldMapFrame
     local left, top = map.ScrollContainer:GetLeft(), map.ScrollContainer:GetTop()
@@ -223,7 +304,7 @@ local function paint(over)
 end
 
 function Q.ServiceButton()
-    if button or not (DaylightUI.Widgets and DaylightUI.Widgets.OpenMenu) then return end
+    if button or not WorldMapFrame.ScrollContainer then return end
     local map = WorldMapFrame
     local size = 32
     button = CreateFrame("Button", nil, map)
