@@ -79,6 +79,19 @@ function S.ReadBook()
     return out
 end
 
+-- Puts list in the player's order (keys from keyOf); ones not in it keep
+-- their place among themselves, after the rest.
+local function sortBy(list, order, keyOf)
+    local rank, at = {}, {}
+    for i, k in ipairs(order or {}) do rank[k] = i end
+    for i, v in ipairs(list) do at[v] = i end
+    table.sort(list, function(a, b)
+        local ra, rb = rank[keyOf(a)] or math.huge, rank[keyOf(b)] or math.huge
+        if ra ~= rb then return ra < rb end
+        return at[a] < at[b]
+    end)
+end
+
 -- The groups the player can use now: { { key, label, reagent, spells = { { id, name } } } }.
 -- Hearthstone, when it's in the bags, is a group of one item.
 function S.Build(class, settings)
@@ -90,6 +103,7 @@ function S.Build(class, settings)
             if fits(def, s.name) then spells[#spells + 1] = s end
         end
         if #spells > 0 then
+            sortBy(spells, settings.spells and settings.spells[def.key], function(s) return s.name end)
             groups[#groups + 1] = { key = def.key, label = def.label, reagent = def.reagent, spells = spells }
         end
     end
@@ -97,5 +111,6 @@ function S.Build(class, settings)
     if settings.hearth and count and (count(S.HEARTHSTONE) or 0) > 0 then
         groups[#groups + 1] = { key = "hearth", label = "Hearthstone", item = S.HEARTHSTONE, spells = {} }
     end
+    sortBy(groups, settings.order, function(g) return g.key end)
     return groups
 end

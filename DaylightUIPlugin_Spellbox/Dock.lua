@@ -164,6 +164,7 @@ local function groupTip(self)
         local name = C_Spell.GetSpellName and C_Spell.GetSpellName(self.shown)
         if name then GameTooltip:AddLine("Click: " .. name, 0.8, 0.8, 0.8) end
         GameTooltip:AddLine("Right-click to open", 0.8, 0.8, 0.8)
+        GameTooltip:AddLine("Drag to reorder, Shift-drag onto your bars", 0.8, 0.8, 0.8)
         if g.reagent then
             local item = C_Item.GetItemNameByID and C_Item.GetItemNameByID(g.reagent)
             if item then GameTooltip:AddLine(item .. ": " .. itemCount(g.reagent), 0.8, 0.8, 0.8) end
@@ -188,6 +189,134 @@ local function slideIn(fly)
     S.PaintCooldowns()
 end
 
+-- Dragging to reorder, out of combat. Only the art follows the cursor (the
+-- secure button can't move in a fight and must stay where it's clicked); an
+-- accent line shows where it lands. Shift-drag picks the spell up instead, for
+-- the action bars.
+local drag, mark, follower
+
+-- How many of the others come before the cursor, along the row's step.
+local function dropIndex(d)
+    local x, y = GetCursorPosition()
+    local s = d.b:GetEffectiveScale()
+    x, y = x / s, y / s
+    local t = 1
+    for _, o in ipairs(d.list) do
+        if o ~= d.b then
+            local cx, cy = o:GetCenter()
+            if (cx - x) * d.sx + (cy - y) * d.sy < 0 then t = t + 1 end
+        end
+    end
+    return t
+end
+
+local function others(d)
+    local rest = {}
+    for _, o in ipairs(d.list) do
+        if o ~= d.b then rest[#rest + 1] = o end
+    end
+    return rest
+end
+
+local function follow()
+    local d = drag
+    if not d then return end
+    local x, y = GetCursorPosition()
+    local s = d.b.art:GetEffectiveScale()
+    d.b.art:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x / s, y / s)
+    local rest, t = others(d), dropIndex(d)
+    local ref, side = rest[t], -1
+    if not ref then ref, side = rest[#rest], 1 end
+    local w, h = d.b:GetSize()
+    mark:ClearAllPoints()
+    mark:SetSize(d.sx ~= 0 and 2 or w, d.sx ~= 0 and h or 2)
+    mark:SetPoint("CENTER", ref, "CENTER", side * d.sx * (w + GAP) / 2, side * d.sy * (h + GAP) / 2)
+    mark:Show()
+end
+
+local function startDrag(b, list, sx, sy, save)
+    if InCombatLockdown() or drag or #list < 2 then return end
+    if not mark then
+        mark = CreateFrame("Frame", nil, dock)
+        mark:SetFrameStrata("TOOLTIP")
+        mark.line = mark:CreateTexture(nil, "OVERLAY")
+        mark.line:SetAllPoints()
+        follower = CreateFrame("Frame")
+        follower:SetScript("OnUpdate", follow)
+    end
+    API.PaintAccent(mark.line, 1, sx ~= 0 and "VERTICAL" or "HORIZONTAL")
+    drag = { b = b, list = list, sx = sx, sy = sy, save = save }
+    local a = b.art
+    a:SetFrameStrata("TOOLTIP")
+    a:ClearAllPoints()
+    a:SetSize(b:GetSize())
+    hideTip()
+    follower:Show()
+end
+
+local function stopDrag()
+    local d = drag
+    if not d then return end
+    drag = nil
+    follower:Hide()
+    mark:Hide()
+    local rest, t = others(d), dropIndex(d)
+    local a = d.b.art
+    a:ClearAllPoints()
+    a:SetAllPoints(d.b)
+    a:SetFrameStrata(d.b:GetFrameStrata())
+    table.insert(rest, t, d.b)
+    d.save(rest)
+    S.Layout()
+end
+
+local function pickup(spell, item)
+    if item then
+        local f = C_Item and C_Item.PickupItem or PickupItem
+        if f then f(item) end
+    elseif spell then
+        local f = C_Spell and C_Spell.PickupSpell or PickupSpell
+        if f then f(spell) end
+    end
+end
+
+-- The way the next button sits from one to the other.
+local function dockStep()
+    local dir = DIRS[S.db.direction] or DIRS.up
+    if dir.dx == 0 then return 1, 0 end
+    return 0, -1
+end
+
+local function groupDrag(b)
+    local g = current[b.index]
+    if not g then return end
+    if IsShiftKeyDown() then return pickup(b.shown, g.item) end
+    if InCombatLockdown() then return end
+    local list = {}
+    for i = 1, #current do list[i] = groupButtons[i] end
+    for _, fly in ipairs(flyouts) do fly:Hide() end
+    local sx, sy = dockStep()
+    startDrag(b, list, sx, sy, function(order)
+        local keys = {}
+        for i, o in ipairs(order) do keys[i] = current[o.index].key end
+        S.db.order = keys
+    end)
+end
+
+local function spellDrag(fb, fly)
+    if IsShiftKeyDown() then return pickup(fb.spellID) end
+    local list = {}
+    for _, o in ipairs(fly.buttons) do
+        if o:IsShown() then list[#list + 1] = o end
+    end
+    local dir = DIRS[S.db.direction] or DIRS.up
+    startDrag(fb, list, dir.dx, dir.dy, function(order)
+        local names = {}
+        for i, o in ipairs(order) do names[i] = o.spellName end
+        S.db.spells[fly.group.key] = names
+    end)
+end
+
 local function makeGroup(i)
     local b = CreateFrame("Button", nil, dock, "SecureActionButtonTemplate")
     b.index = i
@@ -198,6 +327,9 @@ local function makeGroup(i)
     b.count:SetPoint("BOTTOMRIGHT", -3, 3)
     a.Count = b.count
     b:HookScript("OnEnter", groupTip)
+    b:RegisterForDrag("LeftButton")
+    b:SetScript("OnDragStart", groupDrag)
+    b:SetScript("OnDragStop", stopDrag)
 
     local fly = CreateFrame("Frame", nil, dock, "SecureHandlerBaseTemplate")
     fly:Hide()
@@ -215,6 +347,9 @@ local function makeSpell(fly)
     dress(fb)
     fb:SetAttribute("type", "spell")
     fb:HookScript("OnEnter", spellTip)
+    fb:RegisterForDrag("LeftButton")
+    fb:SetScript("OnDragStart", function(self) spellDrag(self, fly) end)
+    fb:SetScript("OnDragStop", stopDrag)
     -- Remember the pick for the group's icon and its right-click.
     fb:HookScript("OnClick", function(self)
         local b = fly.group
@@ -246,7 +381,7 @@ end
 local function placeSpells(fly, b, g, size, dir)
     for k, s in ipairs(g.spells) do
         local fb = fly.buttons[k] or makeSpell(fly)
-        fb.spellID = s.id
+        fb.spellID, fb.spellName = s.id, s.name
         fb:SetAttribute("spell", s.id)
         fb:SetSize(size, size)
         fb:ClearAllPoints()

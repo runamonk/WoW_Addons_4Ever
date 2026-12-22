@@ -9,7 +9,7 @@ DaylightUI:RegisterPlugin(addon, {
 
 DaylightUI:RegisterModule("Spellbox", {
     plugin = addon, label = "Spellbox",
-    defaults = { on = true, size = 34, direction = "up", hearth = true, last = {} },
+    defaults = { on = true, size = 34, direction = "up", hearth = true, last = {}, order = {}, spells = {} },
     options = { pages = {
         { id = "main", label = "Spellbox", desc = "Move the dock with Unlock frames.",
           groups = {
