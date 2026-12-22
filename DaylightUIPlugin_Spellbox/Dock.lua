@@ -499,9 +499,30 @@ function S.Layout()
     local step = across and w or h
     local long = PAD * 2 + n * step + (n - 1) * GAP
     dock:SetSize(across and long or PAD * 2 + w, across and PAD * 2 + h or long)
-    dock:SetShown(#current > 0)
+    S.ApplyVisibility()
     S.PaintCounts()
     S.PaintCooldowns()
+end
+
+-- Shown when bar 1 is: the same rule the bars give their own state driver
+-- (Daylight UI's internal Bars.Rule: Hidden, In combat, Out of combat...), so
+-- it shows and hides with it in a fight too. Hidden with nothing to show.
+function S.ApplyVisibility()
+    if InCombatLockdown() then pending = true return end
+    local rule = "show"
+    local m = DaylightUI:GetModule("ActionBars")
+    local Bars = m and m.enabled and type(m.ns) == "table" and m.ns.Bars
+    if Bars and Bars.Rule and Bars.DEFS then
+        for _, def in ipairs(Bars.DEFS) do
+            if def.key == "main" then
+                local ok, r = pcall(Bars.Rule, def)
+                if ok and type(r) == "string" then rule = r end
+            end
+        end
+    end
+    if #current == 0 then rule = "hide" end
+    UnregisterStateDriver(dock, "visibility")
+    RegisterStateDriver(dock, "visibility", rule)
 end
 
 -- Out of a fight, a click anywhere else closes an open fly-out.
@@ -541,7 +562,9 @@ function S.Enable(me)
     end, { page = "Spellbox.main" })
     applyGrow()
     S.ApplyGrow = applyGrow
-    me.RegisterFade({ key = "dock", frames = function() return { dock } end })
+    -- Fades with bar 1, from bar 1's own fade settings.
+    me.RegisterFade({ key = "dock", scope = "ActionBars", path = "bars.main.fade",
+        frames = function() return { dock } end })
     -- Follow the bars' look, size and scale; a frame later so the bars have
     -- taken it first, and once however many changes came in that frame.
     local queued = false
