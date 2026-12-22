@@ -620,18 +620,22 @@ function Q.ServiceButton()
         -- The bar is already Daylight's input shell: no second box inside it.
         if box.bg then box.bg:Hide() end
         if box.edge then box.edge:Hide() end
-        -- Instead of the box's (always round) outline, a plain one from the skins'
-        -- kit, the same kind as the bar's: hidden at rest, grey under the mouse,
-        -- the accent while typing. Only round the box, not the whole bar.
-        local skins = DaylightUI:GetModule("Skins")
-        local Kit = skins and skins.enabled and type(skins.ns) == "table" and skins.ns.Kit
-        local s = Kit and Kit.Shell and Kit.Paint and Kit.Shell(box, "input", { noBackground = true })
-        if s then
+        -- No box at all: a thin line under the text instead of the box's (always
+        -- round) outline. Faint at rest, grey under the mouse, the accent while typing.
+        do
             if box.lit then box.lit:Hide() end
+            local style = DaylightUI.Style
+            local line = box:CreateTexture(nil, "BORDER")
+            line:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 0, 0)
+            line:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", 0, 0)
+            line:SetHeight(DaylightUI.Pixel and DaylightUI.Pixel.Px(box, 1) or 1)
             local function light()
-                if box:HasFocus() then Kit.Paint(s, { DaylightUI.Style.Accent() })
-                elseif box:IsMouseOver() then Kit.Paint(s, Kit.ROW_HOVER)
-                else Kit.Paint(s, { 0, 0, 0, 0 }) end
+                local n = style.NEUTRAL
+                if box:HasFocus() then
+                    local r, g, b = style.Accent()
+                    line:SetColorTexture(r, g, b, 1)
+                elseif box:IsMouseOver() then line:SetColorTexture(n[1], n[2], n[3], 0.9)
+                else line:SetColorTexture(n[1], n[2], n[3], 0.35) end
             end
             light()
             for _, script in ipairs({ "OnEnter", "OnLeave", "OnEditFocusGained", "OnEditFocusLost", "OnHide" }) do
