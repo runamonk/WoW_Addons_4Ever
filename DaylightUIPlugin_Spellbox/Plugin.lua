@@ -15,8 +15,8 @@ DaylightUI:RegisterModule("Spellbox", {
           groups = {
             { label = "Dock", items = {
                 { type = "toggle", key = "on", label = "Show the dock" },
-                { type = "toggle", key = "matchBars", label = "Match the action bars' button size",
-                  desc = "Follows your first action button. Switch off to pick a size of your own." },
+                { type = "toggle", key = "matchBars", label = "Match the action bars' size and spacing",
+                  desc = "Follows your first action buttons. Switch off to pick a size of your own." },
                 { type = "slider", key = "size", label = "Button size", min = 24, max = 48, step = 1, unit = "px",
                   disabled = function(get) return get("matchBars") end },
                 { type = "dropdown", key = "direction", label = "Fly-outs open",

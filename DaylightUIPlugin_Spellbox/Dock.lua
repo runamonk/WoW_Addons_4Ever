@@ -432,8 +432,19 @@ function S.Layout()
     local size = db.size
     -- Action button 1's size on screen, in the dock's own scale.
     local first = db.matchBars and API.GetActionButton(1, 1)
+    GAP = 4
     if first and first:GetHeight() > 0 then
-        size = math.floor(first:GetHeight() * first:GetEffectiveScale() / dock:GetEffectiveScale() + 0.5)
+        local k = first:GetEffectiveScale() / dock:GetEffectiveScale()
+        size = math.floor(first:GetHeight() * k + 0.5)
+        -- The bars' spacing: the step from button 1 to 2, less a button.
+        local second = API.GetActionButton(1, 2)
+        local x1, y1 = first:GetCenter()
+        local x2, y2
+        if second then x2, y2 = second:GetCenter() end
+        if x1 and x2 then
+            local step = math.max(math.abs(x2 - x1), math.abs(y2 - y1))
+            GAP = math.max(0, math.floor((step - first:GetHeight()) * k + 0.5))
+        end
     end
     local dir = DIRS[db.direction] or DIRS.up
     local across = dir.dx == 0
