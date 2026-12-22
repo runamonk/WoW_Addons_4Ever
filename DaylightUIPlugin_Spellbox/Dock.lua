@@ -2,8 +2,8 @@ local _, S = ...
 local API = DaylightUI and DaylightUI.API
 
 -- The dock is a secure header holding one button per group. A left-click on a
--- group toggles its fly-out (a secure snippet, so it works in a fight), a
--- right-click casts the last spell picked from it. Buttons are only built and
+-- group casts the last spell picked from it, a right-click toggles its fly-out
+-- (a secure snippet, so it works in a fight). Buttons are only built and
 -- placed out of combat; a change during a fight waits for it to end.
 
 local PAD, GAP = 4, 4
@@ -22,7 +22,7 @@ local DIRS = {
 
 local OPEN = [[
     local mine = self:GetAttribute("fly")
-    if not mine or button ~= "LeftButton" then return end
+    if not mine or button ~= "RightButton" then return end
     for i = 1, owner:GetAttribute("count") or 0 do
         local f = owner:GetFrameRef("fly" .. i)
         if f and i ~= mine then f:Hide() end
@@ -32,12 +32,12 @@ local OPEN = [[
     return false
 ]]
 
--- A pick closes the fly-out and becomes the group's right-click.
+-- A pick closes the fly-out and becomes the group's left-click.
 local PICK = [[
     local fly = self:GetParent()
     fly:Hide()
     local g = fly:GetFrameRef("group")
-    if g then g:SetAttribute("spell2", self:GetAttribute("spell")) end
+    if g then g:SetAttribute("spell1", self:GetAttribute("spell")) end
 ]]
 
 local function spellIcon(id)
@@ -69,6 +69,8 @@ local function dress(b)
     a.cd:SetHideCountdownNumbers(true)
     b.art = a
     b:RegisterForClicks("AnyUp")
+    -- Left nil, the key-down CVar would make it ignore these up clicks.
+    b:SetAttribute("useOnKeyDown", false)
     b:HookScript("OnEnter", function() API.Light(a.lit, true) end)
     b:HookScript("OnLeave", function() API.Light(a.lit, false) hideTip() end)
     return a
@@ -129,8 +131,8 @@ local function groupTip(self)
     else
         GameTooltip:SetText(g.label, 1, 1, 1)
         local name = C_Spell.GetSpellName and C_Spell.GetSpellName(self.shown)
-        GameTooltip:AddLine("Click to open", 0.8, 0.8, 0.8)
-        if name then GameTooltip:AddLine("Right-click: " .. name, 0.8, 0.8, 0.8) end
+        if name then GameTooltip:AddLine("Click: " .. name, 0.8, 0.8, 0.8) end
+        GameTooltip:AddLine("Right-click to open", 0.8, 0.8, 0.8)
         if g.reagent then
             local item = C_Item.GetItemNameByID and C_Item.GetItemNameByID(g.reagent)
             if item then GameTooltip:AddLine(item .. ": " .. itemCount(g.reagent), 0.8, 0.8, 0.8) end
@@ -259,8 +261,8 @@ function S.Layout()
         if g.item then
             b:SetAttribute("type", "item")
             b:SetAttribute("item", "item:" .. g.item)
-            b:SetAttribute("type2", nil)
-            b:SetAttribute("spell2", nil)
+            b:SetAttribute("type1", nil)
+            b:SetAttribute("spell1", nil)
             b:SetAttribute("fly", nil)
             b.shown = nil
             local icon = C_Item and C_Item.GetItemIconByID or GetItemIcon
@@ -272,8 +274,8 @@ function S.Layout()
             if not known(g, last) then last = g.spells[1].id end
             b:SetAttribute("type", nil)
             b:SetAttribute("item", nil)
-            b:SetAttribute("type2", "spell")
-            b:SetAttribute("spell2", last)
+            b:SetAttribute("type1", "spell")
+            b:SetAttribute("spell1", last)
             b:SetAttribute("fly", i)
             b.shown = last
             b.art.icon:SetTexture(spellIcon(last))
