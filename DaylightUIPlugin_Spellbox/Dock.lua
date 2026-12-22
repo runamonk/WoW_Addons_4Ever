@@ -430,6 +430,11 @@ function S.Layout()
     current = db.on and S.Build(class, db) or {}
     hadHearth = itemCount(S.HEARTHSTONE) > 0
     local size = db.size
+    -- Action button 1's size on screen, in the dock's own scale.
+    local first = db.matchBars and API.GetActionButton(1, 1)
+    if first and first:GetHeight() > 0 then
+        size = math.floor(first:GetHeight() * first:GetEffectiveScale() / dock:GetEffectiveScale() + 0.5)
+    end
     local dir = DIRS[db.direction] or DIRS.up
     local across = dir.dx == 0
     for i, g in ipairs(current) do
