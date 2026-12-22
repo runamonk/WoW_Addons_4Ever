@@ -512,15 +512,35 @@ local function clickAway()
     end
 end
 
+-- Which way new buttons push the dock: the point that stays put. Set through
+-- Daylight UI's movers (internal, not in the API), the same pin Unlock frames
+-- lets a player pick by hand; a point picked there wins.
+local MOVER = "plugin.DaylightUIPlugin_Spellbox.dock"
+local PIN = { start = "BOTTOMRIGHT", ["end"] = "TOPLEFT", center = "CENTER" }
+local pinned
+
+local function applyGrow()
+    local Movers = DaylightUI.Movers
+    local at = PIN[S.db.grow] or PIN.start
+    if at == pinned or not (Movers and Movers.SetPin and Movers.Apply and Movers.Get and Movers.Get(MOVER)) then return end
+    pinned = at
+    Movers.SetPin(MOVER, at)
+    Movers.Apply(MOVER)
+end
+
 function S.Enable(me)
     dock = CreateFrame("Frame", "DaylightUISpellbox", UIParent, "SecureHandlerBaseTemplate")
     dock:SetSize(PAD * 2 + 34, PAD * 2 + 34)
     S.Layout()
+    -- Never moved: beside bar 1 growing left, or on top of its left end growing right.
     me.RegisterMover(dock, "dock", "Spellbox", function()
         local first = API.GetActionButton(1, 1)
+        if first and S.db.grow == "end" then return { "BOTTOMLEFT", first, "TOPLEFT", 0, 8 } end
         if first then return { "RIGHT", first, "LEFT", -8, 0 } end
         return { "BOTTOM", UIParent, "BOTTOM", 0, 140 }
     end, { page = "Spellbox.main" })
+    applyGrow()
+    S.ApplyGrow = applyGrow
     me.RegisterFade({ key = "dock", frames = function() return { dock } end })
     -- Follow the bars' look, size and scale; a frame later so the bars have
     -- taken it first, and once however many changes came in that frame.

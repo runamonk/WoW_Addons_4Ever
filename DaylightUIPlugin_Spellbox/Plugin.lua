@@ -9,7 +9,7 @@ DaylightUI:RegisterPlugin(addon, {
 
 DaylightUI:RegisterModule("Spellbox", {
     plugin = addon, label = "Spellbox",
-    defaults = { on = true, matchBar = "main", size = 34, direction = "up", hearth = true, last = {}, order = {}, spells = {} },
+    defaults = { on = true, matchBar = "main", size = 34, direction = "up", grow = "start", hearth = true, last = {}, order = {}, spells = {} },
     options = { pages = {
         { id = "main", label = "Spellbox", desc = "Move the dock with Unlock frames.",
           groups = {
@@ -25,6 +25,10 @@ DaylightUI:RegisterModule("Spellbox", {
                 { type = "dropdown", key = "direction", label = "Fly-outs open",
                   values = { up = "Up", down = "Down", left = "Left", right = "Right" },
                   order = { "up", "down", "left", "right" } },
+                { type = "dropdown", key = "grow", label = "New buttons grow",
+                  desc = "Which way the dock grows as you learn new groups. The other end stays where you put it.",
+                  values = { start = "Left (or up)", ["end"] = "Right (or down)", center = "Both ways" },
+                  order = { "start", "end", "center" } },
                 { type = "toggle", key = "hearth", label = "Hearthstone button" },
             } },
           } },
@@ -33,5 +37,8 @@ DaylightUI:RegisterModule("Spellbox", {
         S.db = mod.db
         S.Enable(API.For(addon))
     end,
-    OnSettingChanged = function() S.Layout() end,
+    OnSettingChanged = function()
+        S.Layout()
+        if S.ApplyGrow then S.ApplyGrow() end
+    end,
 })
