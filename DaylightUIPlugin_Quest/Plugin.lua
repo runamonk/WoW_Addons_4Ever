@@ -40,13 +40,17 @@ local function enable(mod)
     end
 end
 
+local defaults = {
+    on = true, size = 20, objectives = true, focusOnly = true, hotspots = 2, turnins = true, incomplete = false,
+    available = true, low = false, repeatable = true,
+    minimap = true, miniSize = 16, hover = true, continents = true, rares = true, named = true, hideCovered = true,
+    trackMail = false, trackAuction = false, trackClass = false,
+}
+for _, p in ipairs(Q.professions) do defaults["track_" .. p.key] = false end
+
 DaylightUI:RegisterModule("QuestAssistant", {
     plugin = addon, label = "Quest markers",
-    defaults = {
-        on = true, size = 20, objectives = true, focusOnly = true, hotspots = 2, turnins = true, incomplete = false,
-        available = true, low = false, repeatable = true,
-        minimap = true, miniSize = 16, hover = true, continents = true, rares = true, named = true, hideCovered = true,
-    },
+    defaults = defaults,
     options = { pages = {
         { id = "main", label = "Quest markers", desc = "Quest filters apply to both maps.",
           groups = {

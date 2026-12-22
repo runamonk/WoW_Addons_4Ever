@@ -1,6 +1,7 @@
 local addon, Q = ...
 local template = "DaylightQuestAssistantPinTemplate"
 local media = "Interface\\AddOns\\" .. addon .. "\\Media\\"
+Q.media = media
 local gold, blue, gray = { 1, 0.85, 0.19 }, { 0.28, 0.77, 1 }, { 0.76, 0.76, 0.76 }
 local art = {
     tracked    = { icon = "zone", tint = { 0.48, 0.27, 0.12 } },
@@ -17,7 +18,12 @@ local art = {
     rare       = { priority = 0, label = "Rare", icon = "rare", tint = { 0.82, 0.86, 0.92 } },
     rareelite  = { priority = 0, label = "Rare elite", icon = "rare", tint = { 0.82, 0.86, 0.92 } },
     named      = { priority = 0, label = "Named elite", icon = "named", tint = { 0.76, 0.56, 1 } },
+    mailbox      = { priority = 0, label = "Mailbox", icon = "mailbox" },
+    auction      = { priority = 0, label = "Auctioneer", icon = "auction" },
+    classtrainer = { priority = 0, label = "Class trainer", icon = "trainer" }, -- tinted by class (Services.lua)
+    proftrainer  = { priority = 0, label = "Profession trainer", icon = "profession" },
 }
+Q.art = art
 
 local Pin = {}
 Q.Pin = Pin
@@ -349,6 +355,7 @@ function Q.MapPoints(map, miniX, miniY)
     end
     if miniX then Q.Collect(map, settings, add) else hotspots(map, settings, add) end
     Q.Notable(map, settings, add)
+    Q.Services(map, settings, add)
     return points
 end
 
@@ -385,5 +392,6 @@ function Q.Attach()
     provider.RemoveAllData = clear
     provider.RefreshAllData = draw
     WorldMapFrame:AddDataProvider(provider)
+    Q.ServiceButton()
     Q.Refresh()
 end

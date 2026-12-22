@@ -15,6 +15,7 @@ Run from this folder:
     python qa_run.py mini
     python qa_run.py clutter horde
     python qa_notable.py
+    python qa_services.py            # mailboxes, auctioneers, trainers
     python qa_waypoint.py
     python qa_covered.py
     python qa_flight.py              # Misc: flight map badges

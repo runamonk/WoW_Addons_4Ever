@@ -9,6 +9,7 @@
 
 Database.lua
 Notable.lua
+Services.lua
 Availability.lua
 QuestLog.lua
 WorldMap.lua

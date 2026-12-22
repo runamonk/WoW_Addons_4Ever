@@ -6,6 +6,8 @@ if not db then
 end
 Q.db = db.Quest
 Q.npcs = db.Npc
+Q.objects = db.Object
+Q.npcFlags = db.Enum.npcFlags
 Q.ranks = db.Enum.npcRanks
 Q.sortKeys = db.Enum.sortKeys
 
