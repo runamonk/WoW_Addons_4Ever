@@ -382,6 +382,20 @@ function Q.MapPoints(map, miniX, miniY)
     return points
 end
 
+-- Whether a pin's tooltip mentions the map search (lower case, nil = no search):
+-- any text of its lines (quest, objective, NPC, what it is) or its zone's name.
+function Q.Matches(point, q)
+    if not q then return true end
+    local function has(s) return type(s) == "string" and s:lower():find(q, 1, true) ~= nil end
+    if has(point.zone) then return true end
+    for _, line in ipairs(point.lines) do
+        for _, v in pairs(line) do
+            if has(v) then return true end
+        end
+    end
+    return false
+end
+
 local function draw(self)
     clear(self)
     local map = self:GetMap():GetMapID()
@@ -394,7 +408,9 @@ local function draw(self)
     else
         points = Q.MapPoints(map)
     end
-    for _, point in pairs(points) do self:GetMap():AcquirePin(template, point, Q.module.db.size) end
+    for _, point in pairs(points) do
+        if Q.Matches(point, Q.search) then self:GetMap():AcquirePin(template, point, Q.module.db.size) end
+    end
     Q.SpreadSoon()
 end
 

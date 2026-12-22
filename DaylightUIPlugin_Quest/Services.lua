@@ -335,6 +335,8 @@ local function seat()
     button:ClearAllPoints()
     button:SetPoint("LEFT", anchor, "RIGHT", 4, 0)
     button:SetFrameLevel(anchor:GetFrameLevel() + 1)
+    button.search:SetHeight(size)
+    button.search:SetFrameLevel(anchor:GetFrameLevel() + 1)
 end
 
 local function paint(over)
@@ -386,6 +388,20 @@ function Q.ServiceButton()
         GameTooltip:Hide()
         openMenu(self)
     end)
+    -- A search box beside it: only pins whose tooltip mentions the words stay.
+    local box = DaylightUI.API.Input(map, { search = true, hint = "Search the map",
+        onChange = function(text)
+            text = strtrim(text or ""):lower()
+            local q = text ~= "" and text or nil
+            if q ~= Q.search then
+                Q.search = q
+                Q.Refresh()
+            end
+        end })
+    box:SetSize(170, size)
+    box:SetPoint("LEFT", button, "RIGHT", 6, 0)
+    box:SetFrameLevel(10000)
+    button.search = box
     map:HookScript("OnShow", function() C_Timer.After(0, seat) end)
     if map:IsShown() then C_Timer.After(0, seat) end
     -- Keep the ring lit while something is tracked.
