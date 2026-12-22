@@ -223,6 +223,7 @@ local function rowArt(key)
     if key == "trackAuction" then return Q.art.auction end
     if key == "trackClass" then return Q.art.classtrainer end
     if key == "trackActive" then return { icon = "profession" } end
+    if key == "fog" then return { icon = "fog" } end
     if Q.art[key] then return Q.art[key] end   -- vendor_<key>
     local p = key:match("^track_(.+)")
     if p then return { icon = "prof-" .. p } end

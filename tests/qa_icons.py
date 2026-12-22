@@ -241,6 +241,13 @@ save('prof-firstaid',m,'#f05a5a')
 m=shape()
 circle(m,64,64,34)
 save('dot',m,'#ffffff')
+m=shape()
+# Fog: a small cloud, two drifting bars under it, gaps wide enough for 18 px.
+circle(m,48,40,15);circle(m,70,30,20);circle(m,90,42,13)
+poly(m,[(34,42),(102,42),(102,54),(34,54)])
+for y,a,b in [(80,18,94),(106,36,112)]:
+    poly(m,[(a,y-7),(b,y-7),(b,y+7),(a,y+7)]);circle(m,a,y,7);circle(m,b,y,7)
+save('fog',m,'#b8c8d8')
 preview=Image.new('RGB',(128*len(icons),210),'#cfa15d')
 ImageDraw.Draw(preview).rectangle((0,158,128*len(icons),210),fill='#485c96')
 for n,icon in enumerate(icons):
