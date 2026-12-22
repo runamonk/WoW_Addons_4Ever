@@ -18,6 +18,7 @@ function Q.Highlight(pin)
     local alpha = (single or match or not (Q.preview or hovered)) and 1 or 0.35
     pin.icon:SetAlpha(alpha)
     if pin.count then pin.count:SetAlpha(alpha) end
+    if pin.badge then pin.badge:SetAlpha(alpha) end
 end
 
 local function repaint()

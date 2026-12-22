@@ -129,7 +129,7 @@ local function index(id)
         place(id, npcs, { kind = "classtrainer", name = name, title = title })
     else
         local key = profession(title)
-        if key then place(id, npcs, { kind = "proftrainer", name = name, title = title, prof = key }) end
+        if key then place(id, npcs, { kind = "prof_" .. key, name = name, title = title, prof = key }) end
     end
 end
 

@@ -19,15 +19,17 @@ local function find(map)
  Q.Services(map,settings,function(kind,x,y,id,title,source) out[#out+1]={kind=kind,title=title,source=source} end)
  return out
 end
-local function count(r,kind) local n=0 for _,e in ipairs(r) do if e.kind==kind then n=n+1 end end return n end
-local function show(r,kind) for _,e in ipairs(r) do if e.kind==kind then print(" ",kind,e.title,e.source) end end end
+-- kind "prof_" counts every profession trainer (prof_alchemy, prof_mining...).
+local function is(e,kind) return e.kind==kind or (kind=="prof_" and e.kind:find("^prof_")) end
+local function count(r,kind) local n=0 for _,e in ipairs(r) do if is(e,kind) then n=n+1 end end return n end
+local function show(r,kind) for _,e in ipairs(r) do if is(e,kind) then print(" ",e.kind,e.title,e.source) end end end
 assert(#find(1454)==0)
 settings.trackMail=true;settings.trackAuction=true;settings.trackClass=true
 local org=find(1454)
 print("Orgrimmar mail",count(org,"mailbox"),"auction",count(org,"auction"),"class",count(org,"classtrainer"))
 show(org,"classtrainer")
 for _,e in ipairs(org) do if e.kind=="classtrainer" then assert(e.source:find((UnitClass()))) end end
-assert(count(org,"mailbox")>0 and count(org,"auction")>0 and count(org,"classtrainer")>0 and count(org,"proftrainer")==0)
+assert(count(org,"mailbox")>0 and count(org,"auction")>0 and count(org,"classtrainer")>0 and count(org,"prof_")==0)
 -- Class extras, Horde side.
 local uc=find(1458)
 local extras={}
@@ -43,18 +45,18 @@ for _,m in ipairs({1454,1458}) do local r=find(m);assert(count(r,"portaltrainer"
 settings.trackClass=true
 settings.track_mining=true;settings.track_alchemy=true
 org=find(1454)
-show(org,"proftrainer")
-assert(count(org,"proftrainer")>=2)
+show(org,"prof_")
+assert(count(org,"prof_alchemy")>0 and count(org,"prof_mining")>0 and count(org,"prof_")==count(org,"prof_alchemy")+count(org,"prof_mining"))
+-- Each profession is its own pin kind, with its badge.
+assert(Q.art.prof_alchemy.badge=="prof-alchemy" and Q.art.prof_alchemy.icon=="profession")
 -- Active: every trainer until two primaries are learned, then those two and all secondaries.
 for _,p in ipairs(Q.professions) do settings["track_"..p.key]=false end
 local profs={}
 function GetProfessions() return unpack(profs,1,6) end
 function GetProfessionInfo(i) return "x",nil,1,300,nil,0,i end
 local function active()
- local got={}
- for _,e in ipairs(find(1454)) do if e.kind=="proftrainer" then got[e.source]=true end end
  local kinds={}
- for t in pairs(got) do for _,p in ipairs(Q.professions) do for _,w in ipairs(p.match) do if t:find(w,1,true) then kinds[p.key]=true end end end end
+ for _,e in ipairs(find(1454)) do if is(e,"prof_") then kinds[e.kind:sub(6)]=true end end
  return kinds
 end
 assert(next(active())==nil)
@@ -65,6 +67,9 @@ profs={186};a=active();assert(a.alchemy and a.tailoring and a.mining)
 profs={186,171,nil,nil,185};a=active()
 print("  active, mining+alchemy:",a.alchemy,a.mining,a.tailoring,a.blacksmithing,a.cooking,a.fishing,a.firstaid)
 assert(a.alchemy and a.mining and not a.tailoring and not a.blacksmithing and a.cooking and a.fishing and a.firstaid)
+-- What Forever returned in game: herbalism, skinning, then first aid, fishing, cooking.
+profs={182,393,129,356,185};a=active()
+assert(a.herbalism and a.skinning and a.cooking and a.fishing and a.firstaid and not a.mining and not a.alchemy)
 settings.track_tailoring=true;a=active();assert(a.tailoring)
 settings.track_tailoring=false
 -- A quest marker on the trainer's spot (Eunice Burch, Undercity) must not swallow its pin.

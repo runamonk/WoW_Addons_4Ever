@@ -22,12 +22,15 @@ local art = {
     mailbox      = { priority = 0, service = true, label = "Mailbox", icon = "mailbox" },
     auction      = { priority = 0, service = true, label = "Auctioneer", icon = "auction" },
     classtrainer = { priority = 0, service = true, label = "Class trainer", icon = "trainer" }, -- tinted by class (Services.lua)
-    proftrainer  = { priority = 0, service = true, label = "Profession trainer", icon = "profession" },
     portaltrainer = { priority = 0, service = true, label = "Portal trainer", icon = "portal" },
     pettrainer   = { priority = 0, service = true, label = "Pet trainer", icon = "pet" },
 }
 for _, v in ipairs(Q.vendors) do
     art["vendor_" .. v.key] = { priority = 0, service = true, label = v.label, icon = v.icon }
+end
+-- One kind per profession, so each pin gets its profession's badge.
+for _, p in ipairs(Q.professions) do
+    art["prof_" .. p.key] = { priority = 0, service = true, label = "Profession trainer", icon = "profession", badge = "prof-" .. p.key }
 end
 Q.art = art
 
@@ -51,6 +54,17 @@ function Q.PaintPin(self, point, size)
     self.icon:SetTexture(media .. style.icon .. ".png")
     if style.tint then self.icon:SetVertexColor(unpack(style.tint))
     else self.icon:SetVertexColor(1, 1, 1) end
+    -- A small badge in the corner (which profession a trainer teaches).
+    if style.badge and not self.badge then self.badge = self:CreateTexture(nil, "OVERLAY") end
+    if self.badge then
+        self.badge:SetShown(style.badge ~= nil)
+        if style.badge then
+            self.badge:SetTexture(media .. style.badge .. ".png")
+            self.badge:SetSize(size * 0.6, size * 0.6)
+            self.badge:ClearAllPoints()
+            self.badge:SetPoint("CENTER", self.icon, "BOTTOMRIGHT", -size * 0.22, size * 0.22)
+        end
+    end
     Q.Highlight(self)
 end
 
