@@ -403,6 +403,10 @@ function Q.ServiceButton()
         box:SetSize(180, math.max(18, nav:GetHeight() - 8))
         box:SetPoint("RIGHT", nav, "RIGHT", -40, 0)
         box:SetFrameLevel(nav:GetFrameLevel() + 5)
+        -- The bar is already Daylight's input shell: no second box inside it.
+        -- Only the accent outline is kept, lit on hover and while typing.
+        if box.bg then box.bg:Hide() end
+        if box.edge then box.edge:Hide() end
     else
         box:SetSize(170, size)
         box:SetPoint("LEFT", button, "RIGHT", 6, 0)
