@@ -325,19 +325,80 @@ local function corner()
     return best
 end
 
+-- One of the neighbour's textures onto ours, same file, crop, size and spot.
+local function copyArt(from, to, anchor)
+    local atlas = from.GetAtlas and from:GetAtlas()
+    if atlas then to:SetAtlas(atlas) else
+        to:SetTexture(from:GetTexture())
+        to:SetTexCoord(from:GetTexCoord())
+    end
+    to:SetBlendMode(from:GetBlendMode())
+    to:SetVertexColor(from:GetVertexColor())
+    to:SetSize(from:GetSize())
+    to:ClearAllPoints()
+    for i = 1, from:GetNumPoints() do
+        local p, rel, rp, x, y = from:GetPoint(i)
+        to:SetPoint(p, rel == anchor and button or rel, rp, x, y)
+    end
+    to:Show()
+end
+
+-- Wear the neighbour's own art (its gold ring and dark disc), with our icon
+-- where its icon sits. False when it has none to copy.
+local function dress(anchor)
+    for _, t in ipairs(button.copies or {}) do t:Hide() end
+    button.copies = {}
+    local icon = anchor.Icon or anchor.icon
+    for _, r in ipairs({ anchor:GetRegions() }) do
+        local layer, sub = r:GetDrawLayer()
+        if r:GetObjectType() == "Texture" and r ~= icon and r:IsShown()
+            and layer ~= "ARTWORK" and layer ~= "HIGHLIGHT" and r:GetTexture() then
+            local t = button:CreateTexture(nil, layer, nil, sub)
+            copyArt(r, t, anchor)
+            button.copies[#button.copies + 1] = t
+        end
+    end
+    if #button.copies == 0 then return false end
+    local hl = anchor.GetHighlightTexture and anchor:GetHighlightTexture()
+    if hl and hl:GetTexture() then
+        if not button.hl then button.hl = button:CreateTexture(nil, "HIGHLIGHT") end
+        copyArt(hl, button.hl, anchor)
+    end
+    if icon and icon.GetPoint and icon:GetNumPoints() > 0 then
+        local w, h = icon:GetSize()
+        button.icon:ClearAllPoints()
+        for i = 1, icon:GetNumPoints() do
+            local p, rel, rp, x, y = icon:GetPoint(i)
+            button.icon:SetPoint(p, rel == anchor and button or rel, rp, x, y)
+        end
+        button.icon:SetSize(w, h)
+    end
+    return true
+end
+
 local function seat()
     local anchor = corner()
     if not anchor or anchor == button.anchor then return end
     button.anchor = anchor
-    -- The game draws its ring at about 70% of its button (measured in game:
-    -- 36 px of ring on a 51 px frame), so ours matches that, not the frame,
-    -- and sits closer to make up the margin.
+    button:ClearAllPoints()
+    button:SetFrameLevel(anchor:GetFrameLevel() + 1)
+    -- Its twin when it has art to copy: same frame, same ring.
+    button.dressed = dress(anchor)
+    button.disc:SetShown(not button.dressed)
+    button.ring:SetShown(not button.dressed)
+    if button.dressed then
+        button:SetSize(anchor:GetSize())
+        button:SetPoint("LEFT", anchor, "RIGHT", 0, 0)
+        return
+    end
+    -- Our own ring otherwise. The game draws its ring at about 70% of its
+    -- button (36 px on a 51 px frame), so ours matches that, not the frame.
     local size = math.max(18, math.min(32, math.floor(anchor:GetHeight() * 0.7 + 0.5)))
     button:SetSize(size, size)
+    button.icon:ClearAllPoints()
+    button.icon:SetPoint("CENTER")
     button.icon:SetSize(size * 0.62, size * 0.62)
-    button:ClearAllPoints()
     button:SetPoint("LEFT", anchor, "RIGHT", 0, 0)
-    button:SetFrameLevel(anchor:GetFrameLevel() + 1)
 end
 
 local function paint(over)
