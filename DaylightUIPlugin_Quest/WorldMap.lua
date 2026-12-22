@@ -22,6 +22,8 @@ local art = {
     auction      = { priority = 0, label = "Auctioneer", icon = "auction" },
     classtrainer = { priority = 0, label = "Class trainer", icon = "trainer" }, -- tinted by class (Services.lua)
     proftrainer  = { priority = 0, label = "Profession trainer", icon = "profession" },
+    portaltrainer = { priority = 0, label = "Portal trainer", icon = "portal" },
+    pettrainer   = { priority = 0, label = "Pet trainer", icon = "pet" },
 }
 Q.art = art
 

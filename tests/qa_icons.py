@@ -105,6 +105,20 @@ poly(m,[(58,14),(70,14),(70,118),(58,118)])
 poly(m,[(24,24),(96,24),(112,38),(96,52),(24,52)])
 poly(m,[(104,62),(32,62),(16,76),(32,90),(104,90)])
 save('services',m,'#ffffff')
+m=shape()
+d=ImageDraw.Draw(m)
+d.ellipse((26*S,8*S,102*S,120*S),fill=255)
+d.ellipse((36*S,20*S,92*S,108*S),fill=0)
+for i in range(160):
+    t=i/159*3*pi
+    r=4+26*i/159
+    circle(m,64+r*cos(t),64+1.35*r*sin(t),4.5)
+save('portal',m,'#a98bff')
+m=shape()
+ImageDraw.Draw(m).ellipse((36*S,60*S,92*S,110*S),fill=255)
+for x,y,r in [(26,52,12),(48,28,13),(80,28,13),(102,52,12)]:
+    circle(m,x,y,r)
+save('pet',m,'#9bd65c')
 preview=Image.new('RGB',(128*len(icons),210),'#cfa15d')
 ImageDraw.Draw(preview).rectangle((0,158,128*len(icons),210),fill='#485c96')
 for n,icon in enumerate(icons):

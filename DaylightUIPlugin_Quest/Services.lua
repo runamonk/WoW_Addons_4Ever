@@ -45,18 +45,29 @@ local function place(id, source, entry)
     end
 end
 
+-- Shown with your class trainers. Matched by title alone: demon trainers sell
+-- grimoires and have no trainer flag, nor do some of Forever's pet trainers.
+local extras = {
+    MAGE = { ["Portal Trainer"] = "portaltrainer" },
+    WARLOCK = { ["Demon Trainer"] = "pettrainer" },
+    HUNTER = { ["Pet Trainer"] = "pettrainer" },
+}
+
 local side, className, classFile
 local function index(id)
     local f = npcs.npcFlags(id) or 0
+    local title = npcs.subName(id) or ""
+    local extra = extras[classFile] and extras[classFile][title]
     local auction, trainer = has(f, flags.AUCTIONEER), has(f, flags.TRAINER)
-    if not (auction or trainer) then return end
+    if not (auction or trainer or extra) then return end
     -- Only your side's (or neutral) services.
     local faction = npcs.friendlyToFaction(id)
     if not faction or (side and not faction:find(side, 1, true)) then return end
-    local name, title = npcs.name(id) or "?", npcs.subName(id) or ""
+    local name = npcs.name(id) or "?"
     if auction then place(id, npcs, { kind = "auction", name = name }) end
+    if extra then return place(id, npcs, { kind = extra, name = name, title = title }) end
     if not trainer then return end
-    if (className and title:find(className, 1, true)) or (classFile == "HUNTER" and title == "Pet Trainer") then
+    if className and title:find(className, 1, true) then
         place(id, npcs, { kind = "classtrainer", name = name, title = title })
     else
         local key = profession(title)
@@ -88,7 +99,8 @@ function Q.IndexServices()
     C_Timer.After(0, batch)
 end
 
-local keys = { mailbox = "trackMail", auction = "trackAuction", classtrainer = "trackClass" }
+local keys = { mailbox = "trackMail", auction = "trackAuction", classtrainer = "trackClass",
+    portaltrainer = "trackClass", pettrainer = "trackClass" }
 local function wanted(settings, e)
     if e.prof then return settings["track_" .. e.prof] end
     return settings[keys[e.kind]]
