@@ -45,6 +45,17 @@ settings.track_mining=true;settings.track_alchemy=true
 org=find(1454)
 show(org,"proftrainer")
 assert(count(org,"proftrainer")>=2)
+-- Vendors: off until picked, then every group turns up in the capitals.
+assert(count(find(1454),"vendor_repair")==0)
+local seen={}
+for _,v in ipairs(Q.vendors) do settings["vendor_"..v.key]=true end
+for _,m in ipairs({1454,1456,1458}) do
+ for _,e in ipairs(find(m)) do if e.kind:find("^vendor_") then seen[e.kind]=(seen[e.kind] or 0)+1 end end
+end
+for _,v in ipairs(Q.vendors) do print("  vendor",v.key,seen["vendor_"..v.key]) end
+for _,v in ipairs(Q.vendors) do if v.key~="quartermaster" then assert(seen["vendor_"..v.key],v.key) end end
+settings.vendor_weapons=false
+for _,e in ipairs(find(1454)) do assert(e.kind~="vendor_weapons") end
 -- Stormwind's auctioneers stay hidden for the Horde.
 assert(count(find(1453),"auction")==0)
 print("Undercity mail",count(uc,"mailbox"),"auction",count(uc,"auction"))

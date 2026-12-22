@@ -19,6 +19,27 @@ Q.professions = {
     { key = "firstaid", label = "First Aid", match = { "First Aid", "Medic", "Physician", "Surgeon" } },
 }
 
+-- Vendors, in menu order. Services by NPC flag; the rest by the first title
+-- that matches ("Leather Armor Merchant", "Bartender"), vendors only.
+Q.vendors = {
+    { key = "repair", label = "Repair", icon = "repair", flag = "REPAIR" },
+    { key = "inn", label = "Innkeeper", icon = "inn", flag = "INNKEEPER" },
+    { key = "bank", label = "Banker", icon = "bank", flag = "BANKER" },
+    { key = "stable", label = "Stable master", icon = "stable", flag = "STABLEMASTER" },
+    { key = "goods", label = "General goods", icon = "goods", match = { "General", "Tradesman", "Bag", "Provisioner" } },
+    { key = "food", label = "Food & drink", icon = "food", match = { "Food", "Drink", "Baker", "Bartender", "Barmaid", "Waitress",
+        "Butcher", "Meat", "Fruit", "Bread", "Chef", "Mushroom", "Fish Vendor", "Fish Merchant", "Sweet", "Cheese", "Wine",
+        "Beverage", "Vintner", "Brew", "Pie Vendor", "Ice Cream" } },
+    { key = "supplies", label = "Trade supplies", icon = "supplies", match = { "Trade", "Supplies", "Supplier", "Recipe",
+        "Tackle", "Engineering Goods" } },
+    { key = "reagents", label = "Reagents & poisons", icon = "reagents", match = { "Reagent", "Poison", "Potion" } },
+    { key = "weapons", label = "Weapons", icon = "weapons", match = { "Weapon", "Blade", "Axe", "Staff", "Mace", "Sword",
+        "Dagger", "Bow", "Gun", "Fletcher", "Wand", "Thrown", "Ammunition" } },
+    { key = "armor", label = "Armor", icon = "armor", match = { "Armor", "Clothier", "Robe", "Shield", "Cobbler" } },
+    { key = "quartermaster", label = "Quartermasters", icon = "quartermaster", match = { "Quartermaster", "Supply Officer",
+        "Argent Dawn", "Thorium Brotherhood", "Cenarion", "Timbermaw", "Zandalar", "Hydraxian" } },
+}
+
 local function has(value, flag)
     return flag and value % (flag * 2) >= flag
 end
@@ -58,13 +79,28 @@ local function index(id)
     local f = npcs.npcFlags(id) or 0
     local title = npcs.subName(id) or ""
     local extra = extras[classFile] and extras[classFile][title]
-    local auction, trainer = has(f, flags.AUCTIONEER), has(f, flags.TRAINER)
-    if not (auction or trainer or extra) then return end
+    local auction, trainer, vendor = has(f, flags.AUCTIONEER), has(f, flags.TRAINER), has(f, flags.VENDOR)
+    local services = false
+    for _, v in ipairs(Q.vendors) do
+        if v.flag and has(f, flags[v.flag]) then services = true end
+    end
+    if not (auction or trainer or extra or vendor or services) then return end
     -- Only your side's (or neutral) services.
     local faction = npcs.friendlyToFaction(id)
     if not faction or (side and not faction:find(side, 1, true)) then return end
     local name = npcs.name(id) or "?"
     if auction then place(id, npcs, { kind = "auction", name = name }) end
+    -- Every service it offers, plus the first group its title fits.
+    local matched = false
+    for _, v in ipairs(Q.vendors) do
+        local hit = v.flag and has(f, flags[v.flag])
+        if not hit and v.match and vendor and not matched then
+            for _, word in ipairs(v.match) do
+                if title:find(word, 1, true) then hit, matched = true, true; break end
+            end
+        end
+        if hit then place(id, npcs, { kind = "vendor_" .. v.key, name = name, title = title ~= "" and title or nil, vendor = v.key }) end
+    end
     if extra then return place(id, npcs, { kind = extra, name = name, title = title }) end
     if not trainer then return end
     if className and title:find(className, 1, true) then
@@ -103,6 +139,7 @@ local keys = { mailbox = "trackMail", auction = "trackAuction", classtrainer = "
     portaltrainer = "trackClass", pettrainer = "trackClass" }
 local function wanted(settings, e)
     if e.prof then return settings["track_" .. e.prof] end
+    if e.vendor then return settings["vendor_" .. e.vendor] end
     return settings[keys[e.kind]]
 end
 
@@ -110,6 +147,9 @@ function Q.TracksServices(settings)
     if settings.trackMail or settings.trackAuction or settings.trackClass then return true end
     for _, p in ipairs(Q.professions) do
         if settings["track_" .. p.key] then return true end
+    end
+    for _, v in ipairs(Q.vendors) do
+        if settings["vendor_" .. v.key] then return true end
     end
     return false
 end
@@ -128,7 +168,13 @@ for _, p in ipairs(Q.professions) do
     menuKeys[#menuKeys + 1] = "track_" .. p.key
     menuText["track_" .. p.key] = p.label
 end
-local menuOpts = { keepOpen = true, rows = #menuKeys, checked = checked, titles = { head = true, profs = true } }
+menuKeys[#menuKeys + 1] = "vendors"
+menuText.vendors = "Vendors"
+for _, v in ipairs(Q.vendors) do
+    menuKeys[#menuKeys + 1] = "vendor_" .. v.key
+    menuText["vendor_" .. v.key] = v.label
+end
+local menuOpts = { keepOpen = true, rows = #menuKeys, checked = checked, titles = { head = true, profs = true, vendors = true } }
 local function openMenu(owner)
     DaylightUI.Widgets.OpenMenu(owner, menuKeys, menuText, nil, function(key)
         if not menuOpts.titles[key] then toggle(key) end

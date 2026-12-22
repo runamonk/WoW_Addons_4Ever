@@ -47,6 +47,7 @@ local defaults = {
     trackMail = false, trackAuction = false, trackClass = false,
 }
 for _, p in ipairs(Q.professions) do defaults["track_" .. p.key] = false end
+for _, v in ipairs(Q.vendors) do defaults["vendor_" .. v.key] = false end
 
 DaylightUI:RegisterModule("QuestAssistant", {
     plugin = addon, label = "Quest markers",

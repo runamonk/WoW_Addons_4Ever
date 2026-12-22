@@ -25,6 +25,9 @@ local art = {
     portaltrainer = { priority = 0, label = "Portal trainer", icon = "portal" },
     pettrainer   = { priority = 0, label = "Pet trainer", icon = "pet" },
 }
+for _, v in ipairs(Q.vendors) do
+    art["vendor_" .. v.key] = { priority = 0, label = v.label, icon = v.icon }
+end
 Q.art = art
 
 local Pin = {}
