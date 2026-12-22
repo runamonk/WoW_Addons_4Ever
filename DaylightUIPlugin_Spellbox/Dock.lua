@@ -442,9 +442,9 @@ function S.Layout()
         local at = PAD + (i - 1) * (size + GAP)
         b:SetPoint("TOPLEFT", dock, "TOPLEFT", across and at or PAD, across and -PAD or -at)
         if g.item then
-            b:SetAttribute("type", "item")
-            b:SetAttribute("item", "item:" .. g.item)
-            b:SetAttribute("type1", nil)
+            -- Left-click only; a right-click on the dock never casts.
+            b:SetAttribute("type1", "item")
+            b:SetAttribute("item1", "item:" .. g.item)
             b:SetAttribute("spell1", nil)
             b:SetAttribute("fly", nil)
             b.shown = nil
@@ -455,8 +455,7 @@ function S.Layout()
         else
             local last = db.last[g.key]
             if not known(g, last) then last = g.spells[1].id end
-            b:SetAttribute("type", nil)
-            b:SetAttribute("item", nil)
+            b:SetAttribute("item1", nil)
             b:SetAttribute("type1", "spell")
             b:SetAttribute("spell1", last)
             b:SetAttribute("fly", i)
