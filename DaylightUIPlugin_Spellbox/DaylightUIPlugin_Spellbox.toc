@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: Spellbox (DaylightUI Plugin)
+## Notes: Teleports, portals, demons and pets in a dock beside your action bars, opening as fly-outs.
+## Version: 0.1.0
+## Dependencies: DaylightUI
+## OptionalDeps: DaylightUI_ActionBars
+## Category: DaylightUI Plugins
+## Group: DaylightUIPlugin_Spellbox
+
+Groups.lua
+Dock.lua
+Plugin.lua

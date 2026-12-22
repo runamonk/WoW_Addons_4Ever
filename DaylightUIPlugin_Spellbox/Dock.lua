@@ -1,0 +1,336 @@
+local _, S = ...
+local API = DaylightUI and DaylightUI.API
+
+-- The dock is a secure header holding one button per group. A left-click on a
+-- group toggles its fly-out (a secure snippet, so it works in a fight), a
+-- right-click casts the last spell picked from it. Buttons are only built and
+-- placed out of combat; a change during a fight waits for it to end.
+
+local PAD, GAP = 4, 4
+local dock
+local groupButtons, flyouts = {}, {}
+local current = {}
+local pending, hadHearth = false, false
+
+-- Where a fly-out sits against its group button, and which way it grows.
+local DIRS = {
+    up = { point = "BOTTOM", rel = "TOP", dx = 0, dy = 1 },
+    down = { point = "TOP", rel = "BOTTOM", dx = 0, dy = -1 },
+    left = { point = "RIGHT", rel = "LEFT", dx = -1, dy = 0 },
+    right = { point = "LEFT", rel = "RIGHT", dx = 1, dy = 0 },
+}
+
+local OPEN = [[
+    local mine = self:GetAttribute("fly")
+    if not mine or button ~= "LeftButton" then return end
+    for i = 1, owner:GetAttribute("count") or 0 do
+        local f = owner:GetFrameRef("fly" .. i)
+        if f and i ~= mine then f:Hide() end
+    end
+    local f = owner:GetFrameRef("fly" .. mine)
+    if f:IsShown() then f:Hide() else f:Show() end
+    return false
+]]
+
+-- A pick closes the fly-out and becomes the group's right-click.
+local PICK = [[
+    local fly = self:GetParent()
+    fly:Hide()
+    local g = fly:GetFrameRef("group")
+    if g then g:SetAttribute("spell2", self:GetAttribute("spell")) end
+]]
+
+local function spellIcon(id)
+    return C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id)
+end
+
+local function itemCount(id)
+    local count = C_Item and C_Item.GetItemCount or GetItemCount
+    return count and count(id) or 0
+end
+
+local function hideTip() GameTooltip:Hide() end
+
+-- The look lives on a plain child, so it can slide and fade while the secure
+-- button underneath stays put.
+local function dress(b)
+    local a = CreateFrame("Frame", nil, b)
+    a:SetAllPoints()
+    a.icon = a:CreateTexture(nil, "ARTWORK")
+    a.icon:SetPoint("TOPLEFT", 2, -2)
+    a.icon:SetPoint("BOTTOMRIGHT", -2, 2)
+    a.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    a.lit = a:CreateTexture(nil, "OVERLAY")
+    a.lit:SetAllPoints(a.icon)
+    a.lit:SetColorTexture(1, 1, 1, 0.12)
+    a.lit:SetAlpha(0)
+    a.cd = CreateFrame("Cooldown", nil, a, "CooldownFrameTemplate")
+    a.cd:SetAllPoints(a.icon)
+    a.cd:SetHideCountdownNumbers(true)
+    b.art = a
+    b:RegisterForClicks("AnyUp")
+    b:HookScript("OnEnter", function() API.Light(a.lit, true) end)
+    b:HookScript("OnLeave", function() API.Light(a.lit, false) hideTip() end)
+    return a
+end
+
+local function paintCooldown(cd, spell, item)
+    if item then
+        local get = C_Container and C_Container.GetItemCooldown or GetItemCooldown
+        local ok, start, dur = pcall(get, item)
+        if ok and start then cd:SetCooldown(start, dur) else cd:Clear() end
+        return
+    end
+    -- In a fight the times are secret; the duration object still draws.
+    local byObject = C_Spell and C_Spell.GetSpellCooldownDuration
+    if byObject and cd.SetCooldownFromDurationObject then
+        local ok, d = pcall(byObject, spell)
+        if ok and d ~= nil and pcall(cd.SetCooldownFromDurationObject, cd, d, true) then return end
+    end
+    local ok, info = pcall(C_Spell.GetSpellCooldown, spell)
+    if ok and type(info) == "table" and pcall(cd.SetCooldown, cd, info.startTime, info.duration) then return end
+    cd:Clear()
+end
+
+function S.PaintCooldowns()
+    for i, g in ipairs(current) do
+        local b = groupButtons[i]
+        paintCooldown(b.art.cd, b.shown, g.item)
+        if flyouts[i]:IsShown() then
+            for _, fb in ipairs(flyouts[i].buttons) do
+                if fb:IsShown() then paintCooldown(fb.art.cd, fb.spellID) end
+            end
+        end
+    end
+end
+
+function S.PaintCounts()
+    local colors = API.Colors()
+    for i, g in ipairs(current) do
+        local text = groupButtons[i].count
+        if g.reagent then
+            local n = itemCount(g.reagent)
+            local c = n == 0 and colors.BAD or colors.VALUE
+            text:SetText(n)
+            text:SetTextColor(c[1] or c.r, c[2] or c.g, c[3] or c.b)
+            text:Show()
+        else
+            text:Hide()
+        end
+    end
+end
+
+local function groupTip(self)
+    local g = current[self.index]
+    if not g then return end
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    if g.item then
+        GameTooltip:SetItemByID(g.item)
+    else
+        GameTooltip:SetText(g.label, 1, 1, 1)
+        local name = C_Spell.GetSpellName and C_Spell.GetSpellName(self.shown)
+        GameTooltip:AddLine("Click to open", 0.8, 0.8, 0.8)
+        if name then GameTooltip:AddLine("Right-click: " .. name, 0.8, 0.8, 0.8) end
+        if g.reagent then
+            local item = C_Item.GetItemNameByID and C_Item.GetItemNameByID(g.reagent)
+            if item then GameTooltip:AddLine(item .. ": " .. itemCount(g.reagent), 0.8, 0.8, 0.8) end
+        end
+    end
+    GameTooltip:Show()
+end
+
+local function spellTip(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetSpellByID(self.spellID)
+    GameTooltip:Show()
+end
+
+local function slideIn(fly)
+    local dir = DIRS[S.db.direction] or DIRS.up
+    for k, fb in ipairs(fly.buttons) do
+        if fb:IsShown() then
+            API.SlideIn(fb.art, -dir.dx * 10, -dir.dy * 10, "FAST", (k - 1) * 0.03)
+        end
+    end
+    S.PaintCooldowns()
+end
+
+local function makeGroup(i)
+    local b = CreateFrame("Button", nil, dock, "SecureActionButtonTemplate")
+    b.index = i
+    local a = dress(b)
+    a.edge = a:CreateTexture(nil, "OVERLAY")
+    b.count = API.Text(a, "small", "RIGHT")
+    b.count:SetPoint("BOTTOMRIGHT", -3, 3)
+    b:HookScript("OnEnter", groupTip)
+
+    local fly = CreateFrame("Frame", nil, dock, "SecureHandlerBaseTemplate")
+    fly:Hide()
+    fly.buttons = {}
+    fly:HookScript("OnShow", slideIn)
+    SecureHandlerSetFrameRef(fly, "group", b)
+    SecureHandlerSetFrameRef(dock, "fly" .. i, fly)
+    SecureHandlerWrapScript(b, "OnClick", dock, OPEN)
+    groupButtons[i], flyouts[i] = b, fly
+    return b
+end
+
+local function makeSpell(fly)
+    local fb = CreateFrame("Button", nil, fly, "SecureActionButtonTemplate")
+    dress(fb)
+    fb:SetAttribute("type", "spell")
+    fb:HookScript("OnEnter", spellTip)
+    -- Remember the pick for the group's icon and its right-click.
+    fb:HookScript("OnClick", function(self)
+        local b = fly.group
+        S.db.last[b.key] = self.spellID
+        b.shown = self.spellID
+        b.art.icon:SetTexture(spellIcon(self.spellID))
+    end)
+    SecureHandlerWrapScript(fb, "OnClick", dock, PICK)
+    fly.buttons[#fly.buttons + 1] = fb
+    return fb
+end
+
+-- The accent strip along the side a group's fly-out opens from.
+local function paintEdge(a, dir)
+    local e = a.edge
+    e:ClearAllPoints()
+    if dir.dx == 0 then
+        e:SetHeight(2)
+        e:SetPoint(dir.dy > 0 and "TOPLEFT" or "BOTTOMLEFT", a, dir.dy > 0 and "TOPLEFT" or "BOTTOMLEFT", 3, 0)
+        e:SetPoint(dir.dy > 0 and "TOPRIGHT" or "BOTTOMRIGHT", a, dir.dy > 0 and "TOPRIGHT" or "BOTTOMRIGHT", -3, 0)
+    else
+        e:SetWidth(2)
+        e:SetPoint(dir.dx > 0 and "TOPRIGHT" or "TOPLEFT", a, dir.dx > 0 and "TOPRIGHT" or "TOPLEFT", 0, -3)
+        e:SetPoint(dir.dx > 0 and "BOTTOMRIGHT" or "BOTTOMLEFT", a, dir.dx > 0 and "BOTTOMRIGHT" or "BOTTOMLEFT", 0, 3)
+    end
+    API.PaintAccent(e, 0.9, dir.dx == 0 and "HORIZONTAL" or "VERTICAL")
+end
+
+local function placeSpells(fly, b, g, size, dir)
+    for k, s in ipairs(g.spells) do
+        local fb = fly.buttons[k] or makeSpell(fly)
+        fb.spellID = s.id
+        fb:SetAttribute("spell", s.id)
+        fb:SetSize(size, size)
+        fb:ClearAllPoints()
+        local step = (k - 1) * (size + GAP)
+        fb:SetPoint("TOPLEFT", fly, "TOPLEFT", dir.dx == 0 and 0 or (dir.dx > 0 and step or (#g.spells - k) * (size + GAP)),
+            dir.dx ~= 0 and 0 or -(dir.dy < 0 and step or (#g.spells - k) * (size + GAP)))
+        fb.art.icon:SetTexture(spellIcon(s.id))
+        API.Skin(fb.art, { noBevel = true })
+        fb:Show()
+    end
+    for k = #g.spells + 1, #fly.buttons do fly.buttons[k]:Hide() end
+    local long = #g.spells * size + (#g.spells - 1) * GAP
+    fly:SetSize(dir.dx == 0 and size or long, dir.dx == 0 and long or size)
+    fly:ClearAllPoints()
+    fly:SetPoint(dir.point, b, dir.rel, dir.dx * (GAP + 2), dir.dy * (GAP + 2))
+end
+
+local function known(g, id)
+    for _, s in ipairs(g.spells) do
+        if s.id == id then return true end
+    end
+    return false
+end
+
+function S.Layout()
+    if not dock then return end
+    if InCombatLockdown() then pending = true return end
+    pending = false
+    local db = S.db
+    local _, class = UnitClass("player")
+    current = db.on and S.Build(class, db) or {}
+    hadHearth = itemCount(S.HEARTHSTONE) > 0
+    local size = db.size
+    local dir = DIRS[db.direction] or DIRS.up
+    local across = dir.dx == 0
+    for i, g in ipairs(current) do
+        local b = groupButtons[i] or makeGroup(i)
+        local fly = flyouts[i]
+        b.key = g.key
+        fly.group = b
+        b:SetSize(size, size)
+        b:ClearAllPoints()
+        local at = PAD + (i - 1) * (size + GAP)
+        b:SetPoint("TOPLEFT", dock, "TOPLEFT", across and at or PAD, across and -PAD or -at)
+        if g.item then
+            b:SetAttribute("type", "item")
+            b:SetAttribute("item", "item:" .. g.item)
+            b:SetAttribute("type2", nil)
+            b:SetAttribute("spell2", nil)
+            b:SetAttribute("fly", nil)
+            b.shown = nil
+            local icon = C_Item and C_Item.GetItemIconByID or GetItemIcon
+            b.art.icon:SetTexture(icon(g.item))
+            b.art.edge:Hide()
+            fly:Hide()
+        else
+            local last = db.last[g.key]
+            if not known(g, last) then last = g.spells[1].id end
+            b:SetAttribute("type", nil)
+            b:SetAttribute("item", nil)
+            b:SetAttribute("type2", "spell")
+            b:SetAttribute("spell2", last)
+            b:SetAttribute("fly", i)
+            b.shown = last
+            b.art.icon:SetTexture(spellIcon(last))
+            paintEdge(b.art, dir)
+            b.art.edge:Show()
+            placeSpells(fly, b, g, size, dir)
+        end
+        API.Skin(b.art, { noBevel = true })
+        b:Show()
+    end
+    for i = #current + 1, #groupButtons do
+        groupButtons[i]:Hide()
+        flyouts[i]:Hide()
+    end
+    dock:SetAttribute("count", #current)
+    local n = math.max(1, #current)
+    local long = PAD * 2 + n * size + (n - 1) * GAP
+    local short = PAD * 2 + size
+    dock:SetSize(across and long or short, across and short or long)
+    API.Skin(dock, { window = true })
+    dock:SetShown(#current > 0)
+    S.PaintCounts()
+    S.PaintCooldowns()
+end
+
+-- Out of a fight, a click anywhere else closes an open fly-out.
+local function clickAway()
+    if InCombatLockdown() then return end
+    for i, fly in ipairs(flyouts) do
+        if fly:IsShown() and not fly:IsMouseOver() and not groupButtons[i]:IsMouseOver() then fly:Hide() end
+    end
+end
+
+function S.Enable(me)
+    dock = CreateFrame("Frame", "DaylightUISpellbox", UIParent, "SecureHandlerBaseTemplate")
+    dock:SetSize(PAD * 2 + 34, PAD * 2 + 34)
+    S.Layout()
+    me.RegisterMover(dock, "dock", "Spellbox", function()
+        local first = API.GetActionButton(1, 1)
+        if first then return { "RIGHT", first, "LEFT", -8, 0 } end
+        return { "BOTTOM", UIParent, "BOTTOM", 0, 140 }
+    end, { page = "Spellbox.main" })
+    me.RegisterFade({ key = "dock", frames = function() return { dock } end })
+
+    local events = CreateFrame("Frame")
+    for _, e in ipairs({ "SPELLS_CHANGED", "PLAYER_REGEN_ENABLED", "BAG_UPDATE_DELAYED",
+        "SPELL_UPDATE_COOLDOWN", "BAG_UPDATE_COOLDOWN" }) do events:RegisterEvent(e) end
+    pcall(events.RegisterEvent, events, "GLOBAL_MOUSE_DOWN")
+    events:SetScript("OnEvent", function(_, event)
+        if event == "SPELLS_CHANGED" or (event == "PLAYER_REGEN_ENABLED" and pending) then
+            S.Layout()
+        elseif event == "BAG_UPDATE_DELAYED" then
+            if (itemCount(S.HEARTHSTONE) > 0) ~= hadHearth then S.Layout() else S.PaintCounts() end
+        elseif event == "GLOBAL_MOUSE_DOWN" then
+            clickAway()
+        else
+            S.PaintCooldowns()
+        end
+    end)
+end
