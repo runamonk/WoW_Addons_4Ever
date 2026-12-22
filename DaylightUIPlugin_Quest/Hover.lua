@@ -19,6 +19,7 @@ function Q.Highlight(pin)
     pin.icon:SetAlpha(alpha)
     if pin.count then pin.count:SetAlpha(alpha) end
     if pin.badge then pin.badge:SetAlpha(alpha) end
+    if pin.leader then pin.leader:SetAlpha(alpha); pin.dot:SetAlpha(alpha) end
 end
 
 local function repaint()

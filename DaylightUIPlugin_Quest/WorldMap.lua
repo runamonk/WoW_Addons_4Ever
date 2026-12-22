@@ -88,6 +88,8 @@ function Pin:OnAcquired(point, size)
     elseif self.count then
         self.count:Hide()
     end
+    -- A reused pin starts at its spot; Q.Spread moves it if it must.
+    if self.leader then self.leader:Hide(); self.dot:Hide() end
     Q.PaintPin(self, point, size)
     self:SetPosition(point.x, point.y)
 end
@@ -393,6 +395,152 @@ local function draw(self)
         points = Q.MapPoints(map)
     end
     for _, point in pairs(points) do self:GetMap():AcquirePin(template, point, Q.module.db.size) end
+    Q.SpreadSoon()
+end
+
+-- Keeping pins apart. A pin that would cover another (ours, the game's, Daylight
+-- UI's or another addon's) moves to the nearest free spot around it, with a line
+-- back to a dot on its real spot. Higher priority pins are placed first and keep
+-- their spot. Worked out on screen, so it's redone when the zoom settles.
+local GAP = 2       -- px kept free around each pin
+local RINGS = 4     -- how far out a pin may move, in pin widths
+
+local function box(f)
+    local l, b, w, h = f:GetRect()
+    if not l or not w or w <= 0 or h <= 0 then return end
+    local s = f:GetEffectiveScale()
+    return l * s, b * s, (l + w) * s, (b + h) * s
+end
+
+-- Small shown frames on the canvas, and inside its full-size layers (Daylight
+-- UI's map pins sit in one). Errors are skipped: some frames are the game's own.
+local function obstacles(child, skip)
+    local out = {}
+    local limit = child:GetWidth() * child:GetEffectiveScale() * 0.12
+    local function visit(f, depth)
+        if skip[f] or not f:IsVisible() then return end
+        local x1, y1, x2, y2 = box(f)
+        if not x1 then return end
+        if x2 - x1 < limit and y2 - y1 < limit then
+            if x2 - x1 >= 4 then out[#out + 1] = { x1, y1, x2, y2 } end
+        elseif depth < 2 then
+            for _, c in ipairs({ f:GetChildren() }) do pcall(visit, c, depth + 1) end
+        end
+    end
+    for _, c in ipairs({ child:GetChildren() }) do pcall(visit, c, 1) end
+    return out
+end
+
+local function free(list, x1, y1, x2, y2)
+    for _, r in ipairs(list) do
+        if x1 < r[3] and x2 > r[1] and y1 < r[4] and y2 > r[2] then return false end
+    end
+    return true
+end
+
+-- The line and dot from a moved pin back to its spot (dx, dy: the spot from the
+-- pin, in screen px), or hidden when it hasn't moved.
+local function leader(pin, dx, dy)
+    if dx == 0 and dy == 0 then
+        if pin.leader then pin.leader:Hide(); pin.dot:Hide() end
+        return
+    end
+    if not pin.leader then
+        pin.leader = pin:CreateLine(nil, "BACKGROUND")
+        pin.dot = pin:CreateTexture(nil, "BACKGROUND", nil, 1)
+        pin.dot:SetTexture(media .. "dot.png")
+    end
+    local e = pin:GetEffectiveScale()
+    local ox, oy = dx / e, dy / e
+    local len = math.sqrt(ox * ox + oy * oy)
+    local from = pin.iconSize * 0.4   -- start at the icon's edge, not under it
+    local c = pin.point.style.tint or { 1, 1, 1 }
+    pin.leader:SetStartPoint("CENTER", pin, ox / len * from, oy / len * from)
+    pin.leader:SetEndPoint("CENTER", pin, ox, oy)
+    pin.leader:SetThickness(1.5 / e)
+    pin.leader:SetColorTexture(c[1], c[2], c[3], 0.85)
+    pin.dot:SetSize(8 / e, 8 / e)
+    pin.dot:ClearAllPoints()
+    pin.dot:SetPoint("CENTER", pin, "CENTER", ox, oy)
+    pin.dot:SetVertexColor(c[1], c[2], c[3])
+    pin.leader:Show()
+    pin.dot:Show()
+    Q.Highlight(pin)
+end
+
+function Q.Spread()
+    local child = WorldMapFrame and WorldMapFrame.ScrollContainer and WorldMapFrame.ScrollContainer.Child
+    if not (child and WorldMapFrame:IsVisible()) then return end
+    local ours, skip = {}, {}
+    for pin in WorldMapFrame:EnumeratePinsByTemplate(template) do
+        if pin.point then ours[#ours + 1] = pin; skip[pin] = true end
+    end
+    if #ours == 0 then return end
+    local others = obstacles(child, skip)
+    local s = child:GetEffectiveScale()
+    local left, top = child:GetLeft() * s, child:GetTop() * s
+    local cw, ch = child:GetWidth() * s, child:GetHeight() * s
+    -- Zone badges and turn-ins first, then by spot so it's the same every time.
+    local function rank(p) return p.point.style.priority or 9 end
+    table.sort(ours, function(a, b)
+        if rank(a) ~= rank(b) then return rank(a) > rank(b) end
+        if a.point.y ~= b.point.y then return a.point.y < b.point.y end
+        return a.point.x < b.point.x
+    end)
+    local placed = {}
+    for _, pin in ipairs(ours) do
+        local p = pin.point
+        local x, y = left + p.x * cw, top - p.y * ch
+        local half = pin:GetWidth() * pin:GetEffectiveScale() / 2 + GAP
+        local function fits(cx, cy)
+            local x1, y1, x2, y2 = cx - half, cy - half, cx + half, cy + half
+            return x1 >= left and x2 <= left + cw and y1 >= top - ch and y2 <= top
+                and free(others, x1, y1, x2, y2) and free(placed, x1, y1, x2, y2)
+        end
+        local bx, by = x, y
+        if not fits(x, y) then
+            for ring = 1, RINGS do
+                local r, n, found = ring * half * 2, 8 * ring, false
+                for k = 0, n - 1 do
+                    -- Start straight up and go round, so pins fan out evenly.
+                    local a = math.pi / 2 + k * 2 * math.pi / n
+                    local cx, cy = x + r * math.cos(a), y + r * math.sin(a)
+                    if fits(cx, cy) then bx, by, found = cx, cy, true; break end
+                end
+                if found then break end
+            end
+        end
+        placed[#placed + 1] = { bx - half, by - half, bx + half, by + half }
+        pin:SetPosition(p.x + (bx - x) / cw, p.y - (by - y) / ch)
+        leader(pin, x - bx, y - by)
+    end
+end
+
+-- Once now and once shortly after, for pins other providers add a little later.
+local spreadToken = 0
+function Q.SpreadSoon()
+    spreadToken = spreadToken + 1
+    local mine = spreadToken
+    C_Timer.After(0, function() if mine == spreadToken then Q.Spread() end end)
+    C_Timer.After(0.3, function() if mine == spreadToken then Q.Spread() end end)
+end
+
+-- The canvas has no zoom callback, so its size is watched while the map is
+-- shown, and pins are spread again once it stops changing.
+local function watchZoom()
+    local child = WorldMapFrame.ScrollContainer and WorldMapFrame.ScrollContainer.Child
+    if not child then return end
+    local w, sc, still = 0, 0, 0
+    local watch = CreateFrame("Frame", nil, WorldMapFrame)
+    watch:SetScript("OnUpdate", function(_, elapsed)
+        local nw, ns = child:GetWidth(), child:GetScale()
+        if nw ~= w or ns ~= sc then
+            w, sc, still = nw, ns, 0.15
+        elseif still > 0 then
+            still = still - elapsed
+            if still <= 0 then Q.Spread() end
+        end
+    end)
 end
 
 local queued = false
@@ -413,6 +561,7 @@ function Q.Attach()
     provider.RemoveAllData = clear
     provider.RefreshAllData = draw
     WorldMapFrame:AddDataProvider(provider)
+    watchZoom()
     Q.ServiceButton()
     Q.Refresh()
 end
