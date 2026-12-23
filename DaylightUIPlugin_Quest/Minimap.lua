@@ -159,7 +159,8 @@ local function paintArrow()
         arrow.tex:SetTexture(Q.media .. "player.png")
     end
     -- Over the game's arrow and everything else on the map; on Forever only
-    -- the top strata stays above it (28 or more covers it, measured).
+    -- the top strata stays above it. Measured: 16 is about its size, 24 or
+    -- more covers it completely.
     arrow:SetFrameStrata("TOOLTIP")
     arrow:SetFrameLevel(1000)
     arrow:SetSize(db.arrowSize, db.arrowSize)

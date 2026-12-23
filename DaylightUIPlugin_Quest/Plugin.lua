@@ -45,7 +45,7 @@ local defaults = {
     available = true, low = false, repeatable = true,
     minimap = true, miniSize = 16, hover = true, continents = true, rares = true, named = true, hideCovered = true,
     trackMail = false, trackAuction = false, trackClass = true, trackActive = true,
-    hideStock = true, arrow = true, arrowSize = 30, mapArrowSize = 22, arrowColor = { 1, 0.84, 0.2 },
+    hideStock = true, arrow = true, arrowSize = 16, mapArrowSize = 22, arrowColor = { 1, 0.84, 0.2 },
 }
 for _, p in ipairs(Q.professions) do defaults["track_" .. p.key] = false end
 for _, v in ipairs(Q.vendors) do defaults["vendor_" .. v.key] = false end
@@ -79,8 +79,8 @@ DaylightUI:RegisterModule("QuestAssistant", {
             { label = "Player arrow", switch = "arrow", items = {
                 { type = "toggle", key = "arrow", label = "Daylight player arrow",
                   desc = "Your arrow on the minimap and world map in a color of your choice. On the minimap it covers the game's own, which addons can't hide." },
-                { type = "slider", key = "arrowSize", label = "Minimap arrow size", min = 28, max = 48, step = 1, unit = "px",
-                  desc = "Big enough to cover the game's arrow underneath.",
+                { type = "slider", key = "arrowSize", label = "Minimap arrow size", min = 12, max = 48, step = 1, unit = "px",
+                  desc = "16 is about the game's own arrow, which peeks out around it; 24 or more hides it completely.",
                   disabled = function(get) return not get("arrow") end },
                 { type = "slider", key = "mapArrowSize", label = "World map arrow size", min = 12, max = 40, step = 1, unit = "px",
                   desc = "The game's own arrow is hidden there, so any size works.",

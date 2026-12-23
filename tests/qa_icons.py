@@ -277,9 +277,9 @@ m=shape()
 for x in (30,64,98): circle(m,x,64,13)
 save('progress',m,'#ffffff')
 m=shape()
-# Player arrow: Daylight's waypoint chevron, drawn over the game's own arrow
-# (which addons can't hide) and big enough to cover it.
-poly(m,[(64,8),(110,118),(64,92),(18,118)])
+# Player arrow: a plain solid arrowhead, drawn over the game's own arrow
+# (which addons can't hide).
+poly(m,[(64,8),(110,118),(18,118)])
 save('player',m,'#ffffff')
 preview=Image.new('RGB',(128*len(icons),210),'#cfa15d')
 ImageDraw.Draw(preview).rectangle((0,158,128*len(icons),210),fill='#485c96')
