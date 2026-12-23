@@ -80,12 +80,7 @@ DaylightUI:RegisterModule("QuestAssistant", {
                 { type = "toggle", key = "low", label = "Include low-level quests" },
                 { type = "toggle", key = "repeatable", label = "Include repeatable quests" },
             } },
-            { label = "Notable mobs", items = {
-                { type = "toggle", key = "rares", label = "Show rare spawn points",
-                  desc = "Silver stars on both maps. A rare may use any of its spawn points." },
-                { type = "toggle", key = "named", label = "Show named elites",
-                  desc = "Purple crowns for hostile elites with only one or two spawns in the open world." },
-            } },
+            -- Rares and named elites are switched in the map's tracking menu.
           } },
     } },
     OnEnable = enable,
