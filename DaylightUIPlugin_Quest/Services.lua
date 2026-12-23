@@ -218,7 +218,7 @@ end
 
 -- Two lists of switches side by side, in Daylight's menu look (W.OpenMenu
 -- holds one list). Services and vendors on the left, professions on the right.
-local titles = { head = "Track in this zone", notable = "Notable mobs", vendors = "Vendors",
+local titles = { head = "Services", notable = "Notable mobs", vendors = "Vendors",
     profs = "Profession trainers", map = "Map" }
 local menuText = { trackMail = "Mailboxes", trackAuction = "Auction house", trackClass = "Class trainers",
     trackActive = "Active", rares = "Rares", named = "Named elites", fog = "Hide fog of war",
