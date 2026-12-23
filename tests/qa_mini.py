@@ -14,7 +14,7 @@ local function object()
  t.SetPoint=function(self,_,_,_,x,y) self.x=x;self.y=y end
  t.SetAlpha=function(self,a)self.alpha=a end
  t.CreateTexture=object
- t.SetAllPoints=noop;t.SetTexture=noop;t.SetVertexColor=noop;t.SetMouseClickEnabled=noop;t.SetMouseMotionEnabled=noop
+ t.SetAllPoints=noop;t.SetTexture=noop;t.SetVertexColor=noop;t.SetDesaturated=noop;t.SetMouseClickEnabled=noop;t.SetMouseMotionEnabled=noop
  t.RegisterEvent=noop;t.UnregisterEvent=noop
  t.GetFrameLevel=function() return 1 end;t.SetFrameLevel=noop;t.SetFrameStrata=noop;t.SetRotation=noop
  return t

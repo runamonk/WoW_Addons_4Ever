@@ -424,7 +424,7 @@ local Player = {}
 
 -- The player arrow's picture, color and opacity, for both maps: the chosen
 -- style, and the accent or the picked color.
-Q.ARROW_STYLES = { arrowhead = true, chevron = true, dart = true, teardrop = true, pointer = true }
+Q.ARROW_STYLES = { arrowhead = true, chevron = true, dart = true, teardrop = true, pointer = true, game = true }
 function Q.ArrowLook()
     local db = Q.module.db
     local style = Q.ARROW_STYLES[db.arrowStyle] and db.arrowStyle or "arrowhead"
@@ -435,7 +435,12 @@ function Q.ArrowLook()
         local c = db.arrowColor or {}
         r, g, b = c[1] or c.r or 1, c[2] or c.g or 0.84, c[3] or c.b or 0.2
     end
-    return media .. "player-" .. style .. ".png", r, g, b, db.arrowAlpha or 1
+    -- The game's own arrow, from the client (checked in game): grayed so the
+    -- tint shows, its shading kept.
+    if style == "game" then
+        return "Interface\\Minimap\\MinimapArrow", r, g, b, db.arrowAlpha or 1, true
+    end
+    return media .. "player-" .. style .. ".png", r, g, b, db.arrowAlpha or 1, false
 end
 
 function Player:OnLoad()
@@ -453,8 +458,9 @@ end
 function Player:OnAcquired()
     local db = Q.module.db
     self:SetSize(db.mapArrowSize, db.mapArrowSize)
-    local file, r, g, b, a = Q.ArrowLook()
+    local file, r, g, b, a, gray = Q.ArrowLook()
     self.tex:SetTexture(file)
+    self.tex:SetDesaturated(gray)
     self.tex:SetVertexColor(r, g, b)
     self:SetAlpha(a)
 end
