@@ -242,6 +242,29 @@ end
 for _, key in ipairs({ "map", "fog", "dungeons" }) do
     table.insert(columns[2], key)
 end
+-- Each section A to Z by its label; the other faction's flights stay under
+-- flight masters, since they hang off them.
+for c, list in ipairs(columns) do
+    local out, run = {}, {}
+    local function flush()
+        table.sort(run, function(a, b) return menuText[a]:lower() < menuText[b]:lower() end)
+        for _, key in ipairs(run) do
+            out[#out + 1] = key
+            if key == "flights" then out[#out + 1] = "flightsAll" end
+        end
+        run = {}
+    end
+    for _, key in ipairs(list) do
+        if titles[key] then
+            flush()
+            out[#out + 1] = key
+        elseif key ~= "flightsAll" then
+            run[#run + 1] = key
+        end
+    end
+    flush()
+    columns[c] = out
+end
 
 local ROW, WIDTH, ICON = 26, 214, 18
 local popup, button
