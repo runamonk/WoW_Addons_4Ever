@@ -156,16 +156,17 @@ local function paintArrow()
         arrow:SetPoint("CENTER")
         arrow.tex = arrow:CreateTexture(nil, "OVERLAY", nil, 7)
         arrow.tex:SetAllPoints()
-        arrow.tex:SetTexture(Q.media .. "player.png")
     end
     -- Over the game's arrow and everything else on the map; on Forever only
-    -- the top strata stays above it. Measured: 16 is about its size, 24 or
-    -- more covers it completely.
+    -- the top strata stays above it. How big it must be to cover it depends
+    -- on the style; the player picks.
     arrow:SetFrameStrata("TOOLTIP")
     arrow:SetFrameLevel(1000)
     arrow:SetSize(db.arrowSize, db.arrowSize)
-    local c = db.arrowColor or {}
-    arrow.tex:SetVertexColor(c[1] or c.r or 1, c[2] or c.g or 0.84, c[3] or c.b or 0.2)
+    local file, r, g, b, a = Q.ArrowLook()
+    arrow.tex:SetTexture(file)
+    arrow.tex:SetVertexColor(r, g, b)
+    arrow:SetAlpha(a)
     arrow:SetScript("OnUpdate", turnArrow)
     arrow:Show()
     turnArrow()
@@ -207,5 +208,7 @@ function Q.EnableMinimap()
     DaylightUI.On("SettingChanged", function(scope)
         if scope == "Skins" then Q.RefreshMinimap() end
     end)
+    -- A new theme changes the accent the arrows may follow.
+    DaylightUI.On("StyleChanged", function() Q.Refresh() end)
     Q.RefreshMinimap()
 end

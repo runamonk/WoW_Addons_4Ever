@@ -276,11 +276,33 @@ m=shape()
 # Quest in progress (the game's own quest pins): three dots.
 for x in (30,64,98): circle(m,x,64,13)
 save('progress',m,'#ffffff')
+# Player arrow styles, drawn over the game's own arrow (which addons can't
+# hide). Pointing up, at three quarters of the canvas around the middle (the
+# size picked in game); white so the color comes from the settings.
+def small(points):
+    return [(64+(x-64)*.75,64+(y-64)*.75) for x,y in points]
+def dot(m,x,y,r):
+    circle(m,64+(x-64)*.75,64+(y-64)*.75,r*.75)
 m=shape()
-# Player arrow: a plain solid arrowhead, drawn over the game's own arrow
-# (which addons can't hide).
-poly(m,[(64,8),(110,118),(18,118)])
-save('player',m,'#ffffff')
+poly(m,small([(64,8),(110,118),(18,118)]))
+save('player-arrowhead',m,'#ffffff')
+m=shape()
+poly(m,small([(64,8),(110,118),(64,92),(18,118)]))
+save('player-chevron',m,'#ffffff')
+m=shape()
+poly(m,small([(64,4),(94,118),(64,98),(34,118)]))
+save('player-dart',m,'#ffffff')
+m=shape()
+poly(m,small([(64,4),(106,80),(22,80)]))
+dot(m,64,80,42)
+save('player-teardrop',m,'#ffffff')
+m=shape()
+# A ring with a small point just ahead of it.
+dot(m,64,78,34)
+inner=shape(); dot(inner,64,78,18)
+m=ImageChops.subtract(m,inner)
+poly(m,small([(64,6),(84,36),(44,36)]))
+save('player-pointer',m,'#ffffff')
 preview=Image.new('RGB',(128*len(icons),210),'#cfa15d')
 ImageDraw.Draw(preview).rectangle((0,158,128*len(icons),210),fill='#485c96')
 for n,icon in enumerate(icons):

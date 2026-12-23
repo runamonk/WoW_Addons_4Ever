@@ -422,6 +422,22 @@ end
 local PLAYER = "DaylightQuestAssistantPlayerTemplate"
 local Player = {}
 
+-- The player arrow's picture, color and opacity, for both maps: the chosen
+-- style, and the accent or the picked color.
+Q.ARROW_STYLES = { arrowhead = true, chevron = true, dart = true, teardrop = true, pointer = true }
+function Q.ArrowLook()
+    local db = Q.module.db
+    local style = Q.ARROW_STYLES[db.arrowStyle] and db.arrowStyle or "arrowhead"
+    local r, g, b
+    if db.arrowAccent then
+        r, g, b = DaylightUI.Style.Accent()
+    else
+        local c = db.arrowColor or {}
+        r, g, b = c[1] or c.r or 1, c[2] or c.g or 0.84, c[3] or c.b or 0.2
+    end
+    return media .. "player-" .. style .. ".png", r, g, b, db.arrowAlpha or 1
+end
+
 function Player:OnLoad()
     -- Over the other pins; the group members level when the map has one.
     local levels = WorldMapFrame.GetPinFrameLevelsManager and WorldMapFrame:GetPinFrameLevelsManager()
@@ -431,15 +447,16 @@ function Player:OnLoad()
     self:SetScalingLimits(1, 1, 1.2)
     self.tex = self:CreateTexture(nil, "OVERLAY", nil, 7)
     self.tex:SetAllPoints()
-    self.tex:SetTexture(media .. "player.png")
     self:SetScript("OnUpdate", self.OnUpdate)
 end
 
 function Player:OnAcquired()
     local db = Q.module.db
     self:SetSize(db.mapArrowSize, db.mapArrowSize)
-    local c = db.arrowColor or {}
-    self.tex:SetVertexColor(c[1] or c.r or 1, c[2] or c.g or 0.84, c[3] or c.b or 0.2)
+    local file, r, g, b, a = Q.ArrowLook()
+    self.tex:SetTexture(file)
+    self.tex:SetVertexColor(r, g, b)
+    self:SetAlpha(a)
 end
 
 function Player:OnUpdate()

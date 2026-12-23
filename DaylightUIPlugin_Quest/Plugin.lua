@@ -45,7 +45,8 @@ local defaults = {
     available = true, low = false, repeatable = true,
     minimap = true, miniSize = 16, hover = true, continents = true, rares = true, named = true, hideCovered = true,
     trackMail = false, trackAuction = false, trackClass = true, trackActive = true,
-    hideStock = true, arrow = true, arrowSize = 16, mapArrowSize = 22, arrowColor = { 1, 0.84, 0.2 },
+    hideStock = true, arrow = true, arrowStyle = "arrowhead", arrowSize = 16, mapArrowSize = 22,
+    arrowAccent = false, arrowAlpha = 1, arrowColor = { 1, 0.84, 0.2 },
 }
 for _, p in ipairs(Q.professions) do defaults["track_" .. p.key] = false end
 for _, v in ipairs(Q.vendors) do defaults["vendor_" .. v.key] = false end
@@ -79,13 +80,24 @@ DaylightUI:RegisterModule("QuestAssistant", {
             { label = "Player arrow", switch = "arrow", items = {
                 { type = "toggle", key = "arrow", label = "Daylight player arrow",
                   desc = "Your arrow on the minimap and world map in a color of your choice. On the minimap it covers the game's own, which addons can't hide." },
-                { type = "slider", key = "arrowSize", label = "Minimap arrow size", min = 12, max = 48, step = 1, unit = "px",
-                  desc = "16 is about the game's own arrow, which peeks out around it; 24 or more hides it completely.",
+                { type = "dropdown", key = "arrowStyle", label = "Arrow style",
+                  values = { arrowhead = "Arrowhead", chevron = "Chevron", dart = "Dart", teardrop = "Teardrop", pointer = "Pointer" },
+                  order = { "arrowhead", "chevron", "dart", "teardrop", "pointer" },
+                  desc = "The same shape on both maps.",
                   disabled = function(get) return not get("arrow") end },
-                { type = "slider", key = "mapArrowSize", label = "World map arrow size", min = 12, max = 40, step = 1, unit = "px",
+                { type = "slider", key = "arrowSize", label = "Minimap arrow size", min = 8, max = 64, step = 1, unit = "px",
+                  desc = "The game's arrow is underneath and peeks out when this is small; a bigger size or a solid style hides it.",
+                  disabled = function(get) return not get("arrow") end },
+                { type = "slider", key = "mapArrowSize", label = "World map arrow size", min = 6, max = 48, step = 1, unit = "px",
                   desc = "The game's own arrow is hidden there, so any size works.",
                   disabled = function(get) return not get("arrow") end },
+                { type = "toggle", key = "arrowAccent", label = "Use the accent color",
+                  desc = "Follows Daylight's accent, and changes with your theme.",
+                  disabled = function(get) return not get("arrow") end },
                 { type = "color", key = "arrowColor", label = "Arrow color",
+                  disabled = function(get) return not get("arrow") or get("arrowAccent") end },
+                { type = "slider", key = "arrowAlpha", label = "Arrow opacity", min = 0.2, max = 1, step = 0.05, unit = "%",
+                  desc = "See-through lets the game's arrow show through on the minimap.",
                   disabled = function(get) return not get("arrow") end },
             } },
             { label = "Objectives", switch = "objectives", items = {
