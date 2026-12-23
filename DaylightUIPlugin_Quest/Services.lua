@@ -198,10 +198,12 @@ end
 
 -- Two lists of switches side by side, in Daylight's menu look (W.OpenMenu
 -- holds one list). Services and vendors on the left, professions on the right.
-local titles = { head = "Track in this zone", vendors = "Vendors", profs = "Profession trainers", map = "Map" }
+local titles = { head = "Track in this zone", notable = "Notable mobs", vendors = "Vendors",
+    profs = "Profession trainers", map = "Map" }
 local menuText = { trackMail = "Mailboxes", trackAuction = "Auction house", trackClass = "Class trainers",
-    trackActive = "Active", fog = "Hide fog of war" }
-local columns = { { "head", "trackMail", "trackAuction", "trackClass", "vendors" }, { "profs", "trackActive" } }
+    trackActive = "Active", rares = "Rares", named = "Named elites", fog = "Hide fog of war" }
+local columns = { { "head", "trackMail", "trackAuction", "trackClass", "notable", "rares", "named", "vendors" },
+    { "profs", "trackActive" } }
 for _, v in ipairs(Q.vendors) do
     table.insert(columns[1], "vendor_" .. v.key)
     menuText["vendor_" .. v.key] = v.label
@@ -224,6 +226,7 @@ local function rowArt(key)
     if key == "trackClass" then return Q.art.classtrainer end
     if key == "trackActive" then return { icon = "profession" } end
     if key == "fog" then return { icon = "fog" } end
+    if key == "rares" then return Q.art.rare end
     if Q.art[key] then return Q.art[key] end   -- vendor_<key>
     local p = key:match("^track_(.+)")
     if p then return { icon = "prof-" .. p } end
