@@ -437,7 +437,7 @@ end
 
 function Player:OnAcquired()
     local db = Q.module.db
-    self:SetSize(db.arrowSize, db.arrowSize)
+    self:SetSize(db.mapArrowSize, db.mapArrowSize)
     local c = db.arrowColor or {}
     self.tex:SetVertexColor(c[1] or c.r or 1, c[2] or c.g or 0.84, c[3] or c.b or 0.2)
 end
