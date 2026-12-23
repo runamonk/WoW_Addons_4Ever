@@ -272,6 +272,11 @@ poly(m,[(30,78),(98,78),(98,90),(30,90)])
 poly(m,[(58,90),(70,90),(70,110),(58,110)])
 circle(m,64,114,9)
 save('weaponmaster',m,'#e0c48a')
+m=shape()
+# Player arrow: Daylight's waypoint chevron, drawn over the game's own arrow
+# (which addons can't hide) and big enough to cover it.
+poly(m,[(64,8),(110,118),(64,92),(18,118)])
+save('player',m,'#ffffff')
 preview=Image.new('RGB',(128*len(icons),210),'#cfa15d')
 ImageDraw.Draw(preview).rectangle((0,158,128*len(icons),210),fill='#485c96')
 for n,icon in enumerate(icons):

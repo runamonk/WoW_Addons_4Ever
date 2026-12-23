@@ -16,6 +16,7 @@ local function object()
  t.CreateTexture=object
  t.SetAllPoints=noop;t.SetTexture=noop;t.SetVertexColor=noop;t.SetMouseClickEnabled=noop;t.SetMouseMotionEnabled=noop
  t.RegisterEvent=noop;t.UnregisterEvent=noop
+ t.GetFrameLevel=function() return 1 end;t.SetFrameLevel=noop;t.SetFrameStrata=noop;t.SetRotation=noop
  return t
 end
 local layer
@@ -23,7 +24,8 @@ local created=0
 function CreateFrame(kind,name,parent)
  local t=object()
  -- Pins only (parented to the layer); event frames have no parent.
- if parent==Minimap then layer=t elseif parent then created=created+1 end
+ -- The first Minimap child is the marker layer (the player arrow comes later).
+ if parent==Minimap then layer=layer or t elseif parent then created=created+1 end
  return t
 end
 Minimap={GetWidth=function()return 200 end,GetHeight=function()return 200 end}

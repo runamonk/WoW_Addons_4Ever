@@ -131,10 +131,50 @@ local function stock()
     end
 end
 
+-- The player arrow: a solid Daylight chevron in the chosen color over the
+-- middle of the minimap, turning with you (or pointing up on a turning
+-- minimap). Forever gives addons no way to hide or replace the game's own
+-- arrow, so this one is drawn over it, big enough to cover it. Hidden while
+-- the facing isn't known, which leaves the game's arrow showing.
+local arrow
+
+local function turnArrow()
+    local facing = GetPlayerFacing and GetPlayerFacing()
+    if not number(facing) then return arrow.tex:Hide() end
+    arrow.tex:SetRotation((GetCVarBool and GetCVarBool("rotateMinimap")) and 0 or facing)
+    arrow.tex:Show()
+end
+
+local function paintArrow()
+    local db = Q.module.db
+    if not db.arrow then
+        if arrow then arrow:Hide(); arrow:SetScript("OnUpdate", nil) end
+        return
+    end
+    if not arrow then
+        arrow = CreateFrame("Frame", nil, Minimap)
+        arrow:SetPoint("CENTER")
+        arrow.tex = arrow:CreateTexture(nil, "OVERLAY", nil, 7)
+        arrow.tex:SetAllPoints()
+        arrow.tex:SetTexture(Q.media .. "player.png")
+    end
+    -- Over the game's arrow and everything else on the map; on Forever only
+    -- the top strata stays above it (28 or more covers it, measured).
+    arrow:SetFrameStrata("TOOLTIP")
+    arrow:SetFrameLevel(1000)
+    arrow:SetSize(db.arrowSize, db.arrowSize)
+    local c = db.arrowColor or {}
+    arrow.tex:SetVertexColor(c[1] or c.r or 1, c[2] or c.g or 0.84, c[3] or c.b or 0.2)
+    arrow:SetScript("OnUpdate", turnArrow)
+    arrow:Show()
+    turnArrow()
+end
+
 function Q.RefreshMinimap()
     if not layer then return end
     zone = nil
     layer:SetShown(Q.module.db.minimap)
+    paintArrow()
     stock()
 end
 
