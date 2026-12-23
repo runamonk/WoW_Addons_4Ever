@@ -91,9 +91,8 @@ local function activeQuests(ready)
 end
 
 -- The zone a continent spot is in, or nil.
-local function zoneAt(cont, pos)
+local function zoneAt(cont, x, y)
     if not C_Map.GetMapInfoAtPosition then return nil end
-    local x, y = pos:GetXY()
     local info = C_Map.GetMapInfoAtPosition(cont, x, y)
     -- A dungeon or sub-map: step up to its zone.
     while info and info.mapType and info.mapType > ZONE and info.parentMapID do
@@ -117,7 +116,10 @@ local function spotsOn(cont, want)
                     local x, y = minX + q.x * (maxX - minX), minY + q.y * (maxY - minY)
                     if x >= 0 and x <= 1 and y >= 0 and y <= 1 then
                         seen[q.questID] = true
-                        out[#out + 1] = { id = q.questID, x = x, y = y, zone = z.mapID }
+                        -- Zone maps overlap (the Barrens lists Stonetalon's quests at
+                        -- its edge), so the zone is the one the spot lands in.
+                        local at = zoneAt(cont, x, y)
+                        out[#out + 1] = { id = q.questID, x = x, y = y, zone = at and at.mapID or z.mapID }
                     end
                 end
             end
@@ -284,7 +286,7 @@ local function draw()
             occupied[#occupied + 1] = rect
             if pos then
                 local x, y = pos:GetXY()
-                points[#points + 1] = { b = b, rect = rect, x = x, y = y, zone = zoneAt(cont, pos), done = {}, active = {} }
+                points[#points + 1] = { b = b, rect = rect, x = x, y = y, zone = zoneAt(cont, x, y), done = {}, active = {} }
             end
         end
     end
