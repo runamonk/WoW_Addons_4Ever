@@ -229,6 +229,7 @@ local columns = { { "head", "trackMail", "trackAuction", "trackClass" }, { "prof
 for _, v in ipairs(Q.vendors) do
     if v.head then table.insert(columns[1], "vendor_" .. v.key) end
 end
+for _, key in ipairs({ "flights", "flightsAll", "travel" }) do table.insert(columns[1], key) end
 for _, key in ipairs({ "notable", "rares", "named", "vendors" }) do table.insert(columns[1], key) end
 for _, v in ipairs(Q.vendors) do
     if not v.head then table.insert(columns[1], "vendor_" .. v.key) end
@@ -238,7 +239,7 @@ for _, p in ipairs(Q.professions) do
     table.insert(columns[2], "track_" .. p.key)
     menuText["track_" .. p.key] = p.label
 end
-for _, key in ipairs({ "map", "fog", "dungeons", "flights", "flightsAll", "travel" }) do
+for _, key in ipairs({ "map", "fog", "dungeons" }) do
     table.insert(columns[2], key)
 end
 
