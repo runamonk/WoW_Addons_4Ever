@@ -248,6 +248,23 @@ poly(m,[(34,42),(102,42),(102,54),(34,54)])
 for y,a,b in [(80,18,94),(106,36,112)]:
     poly(m,[(a,y-7),(b,y-7),(b,y+7),(a,y+7)]);circle(m,a,y,7);circle(m,b,y,7)
 save('fog',m,'#b8c8d8')
+m=shape()
+# Spirit healer: an ankh.
+circle(m,64,36,24);circle(m,64,36,12,0)
+poly(m,[(57,54),(71,54),(75,116),(53,116)])
+poly(m,[(22,60),(106,60),(106,74),(22,74)])
+save('spirit',m,'#9fe6ff')
+m=shape()
+# Battlemaster: a banner on a pole.
+poly(m,[(26,10),(36,10),(36,118),(26,118)])
+circle(m,31,12,7)
+poly(m,[(36,20),(106,20),(88,44),(106,68),(36,68)])
+save('battlemaster',m,'#ee6a5a')
+m=shape()
+# Guild master: a tabard.
+poly(m,[(30,14),(50,14),(64,30),(78,14),(98,14),(98,104),(64,118),(30,104)])
+poly(m,[(64,48),(78,62),(64,82),(50,62)],0)
+save('guild',m,'#7fd69a')
 preview=Image.new('RGB',(128*len(icons),210),'#cfa15d')
 ImageDraw.Draw(preview).rectangle((0,158,128*len(icons),210),fill='#485c96')
 for n,icon in enumerate(icons):

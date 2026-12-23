@@ -60,6 +60,10 @@ Q.vendors = {
     { key = "armor", label = "Armor", icon = "armor", match = { "Armor", "Clothier", "Robe", "Shield", "Cobbler" } },
     { key = "quartermaster", label = "Quartermasters", icon = "quartermaster", match = { "Quartermaster", "Supply Officer",
         "Argent Dawn", "Thorium Brotherhood", "Cenarion", "Timbermaw", "Zandalar", "Hydraxian" } },
+    -- Not vendors: listed with the mailboxes in the menu (head).
+    { key = "spirit", label = "Spirit healer", icon = "spirit", flag = "SPIRIT_HEALER", head = true },
+    { key = "battle", label = "Battlemaster", icon = "battlemaster", flag = "BATTLEMASTER", head = true },
+    { key = "guild", label = "Guild master", icon = "guild", flag = "PETITIONER", head = true },
 }
 
 local function has(value, flag)
@@ -176,24 +180,40 @@ function Q.TracksServices(settings)
     return false
 end
 
--- "fog" is Daylight's own map setting (window skins: show unexplored areas),
--- not ours; the menu only flips it. Off when the skins are, or on a stitched map.
-local function fogOff()
+-- Rows that are Daylight's own map settings (window skins), not ours; the menu
+-- only flips them. Daylight draws these, so they keep its symbols.
+local duiKeys = { fog = "mapReveal", dungeons = "mapDungeons", flights = "mapFlights",
+    flightsAll = "mapFlightsAll", travel = "mapTravel" }
+
+-- Off when the skins are, or on a stitched map (it draws its own); the other
+-- faction's flight masters also need flight masters on.
+local function duiOff(key)
     local skins = DaylightUI:GetModule("Skins")
     local open = DaylightUI.OpenMap
-    return not (skins and skins.enabled) or (open and open.Stitched and open.Stitched())
+    if not (skins and skins.enabled) or (open and open.Stitched and open.Stitched()) then return true end
+    return key == "flightsAll" and DaylightUI:Get("Skins", "mapFlights") == false
+end
+
+-- Read the way Daylight does: these three count as on unless set to false.
+local duiOnUnlessFalse = { dungeons = true, flights = true, travel = true }
+
+local function checked(key)
+    local dui = duiKeys[key]
+    if dui then
+        local v = DaylightUI:Get("Skins", dui)
+        if duiOnUnlessFalse[key] then return v ~= false end
+        return v == true
+    end
+    return Q.module.db[key] == true
 end
 
 local function toggle(key)
-    if key == "fog" then
-        if not fogOff() then DaylightUI:Set("Skins", "mapReveal", DaylightUI:Get("Skins", "mapReveal") ~= true) end
+    local dui = duiKeys[key]
+    if dui then
+        if not duiOff(key) then DaylightUI:Set("Skins", dui, not checked(key)) end
         return
     end
     DaylightUI:Set("QuestAssistant", key, not Q.module.db[key])
-end
-local function checked(key)
-    if key == "fog" then return DaylightUI:Get("Skins", "mapReveal") == true end
-    return Q.module.db[key] == true
 end
 
 -- Two lists of switches side by side, in Daylight's menu look (W.OpenMenu
@@ -201,19 +221,26 @@ end
 local titles = { head = "Track in this zone", notable = "Notable mobs", vendors = "Vendors",
     profs = "Profession trainers", map = "Map" }
 local menuText = { trackMail = "Mailboxes", trackAuction = "Auction house", trackClass = "Class trainers",
-    trackActive = "Active", rares = "Rares", named = "Named elites", fog = "Hide fog of war" }
-local columns = { { "head", "trackMail", "trackAuction", "trackClass", "notable", "rares", "named", "vendors" },
-    { "profs", "trackActive" } }
+    trackActive = "Active", rares = "Rares", named = "Named elites", fog = "Hide fog of war",
+    dungeons = "Dungeons and raids", flights = "Flight masters", flightsAll = "Other faction's flights",
+    travel = "Boats and zeppelins" }
+local columns = { { "head", "trackMail", "trackAuction", "trackClass" }, { "profs", "trackActive" } }
+-- Services that aren't vendors (head = true) sit with the mailboxes.
 for _, v in ipairs(Q.vendors) do
-    table.insert(columns[1], "vendor_" .. v.key)
+    if v.head then table.insert(columns[1], "vendor_" .. v.key) end
+end
+for _, key in ipairs({ "notable", "rares", "named", "vendors" }) do table.insert(columns[1], key) end
+for _, v in ipairs(Q.vendors) do
+    if not v.head then table.insert(columns[1], "vendor_" .. v.key) end
     menuText["vendor_" .. v.key] = v.label
 end
 for _, p in ipairs(Q.professions) do
     table.insert(columns[2], "track_" .. p.key)
     menuText["track_" .. p.key] = p.label
 end
-table.insert(columns[2], "map")
-table.insert(columns[2], "fog")
+for _, key in ipairs({ "map", "fog", "dungeons", "flights", "flightsAll", "travel" }) do
+    table.insert(columns[2], key)
+end
 
 local ROW, WIDTH, ICON = 26, 214, 18
 local popup, button
@@ -227,6 +254,19 @@ local function rowArt(key)
     if key == "trackActive" then return { icon = "profession" } end
     if key == "fog" then return { icon = "fog" } end
     if key == "rares" then return Q.art.rare end
+    -- Daylight's own symbols for its own pins; flight masters in its faction colors.
+    local dui = { dungeons = "dungeon", flights = "flight", flightsAll = "flight", travel = "boat" }
+    if dui[key] then
+        local skins = DaylightUI:GetModule("Skins")
+        local pins = skins and type(skins.ns) == "table" and skins.ns.MapPins
+        local tint
+        if key ~= "dungeons" and key ~= "travel" and pins and pins.COLORS then
+            local mine = UnitFactionGroup("player") == "Alliance" and "alliance" or "horde"
+            if key == "flightsAll" then mine = mine == "alliance" and "horde" or "alliance" end
+            tint = pins.COLORS[mine]
+        end
+        return { file = "Interface\\AddOns\\DaylightUI\\Media\\mappin-" .. dui[key] .. ".png", tint = tint }
+    end
     if Q.art[key] then return Q.art[key] end   -- vendor_<key>
     local p = key:match("^track_(.+)")
     if p then return { icon = "prof-" .. p } end
@@ -242,13 +282,13 @@ local function paintPopup()
             local a = rowArt(r.key)
             r.icon:SetShown(a ~= nil)
             if a then
-                r.icon:SetTexture(Q.media .. a.icon .. ".png")
+                r.icon:SetTexture(a.file or (Q.media .. a.icon .. ".png"))
                 r.icon:SetVertexColor(unpack(a.tint or { 1, 1, 1 }))
             end
             local on = checked(r.key)
             r.check:SetShown(on)
             if on then r.check:SetVertexColor(style.Accent()) end
-            r:SetAlpha(r.key == "fog" and fogOff() and 0.4 or 1)
+            r:SetAlpha(duiKeys[r.key] and duiOff(r.key) and 0.4 or 1)
         end
     end
 end
