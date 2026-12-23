@@ -45,7 +45,7 @@ local defaults = {
     available = true, low = false, repeatable = true,
     minimap = true, miniSize = 16, hover = true, continents = true, rares = true, named = true, hideCovered = true,
     trackMail = false, trackAuction = false, trackClass = true, trackActive = true,
-    hideStock = true, arrow = true, arrowStyle = "arrowhead", arrowSize = 16, mapArrowSize = 22,
+    hideStock = true, arrow = true, arrowStyle = "arrowhead", arrowSize = 18, mapArrowSize = 22,
     arrowAccent = false, arrowAlpha = 1, arrowColor = { 1, 0.84, 0.2 },
 }
 for _, p in ipairs(Q.professions) do defaults["track_" .. p.key] = false end
@@ -85,7 +85,7 @@ DaylightUI:RegisterModule("QuestAssistant", {
                   order = { "arrowhead", "chevron", "dart", "teardrop", "pointer" },
                   desc = "The same shape on both maps.",
                   disabled = function(get) return not get("arrow") end },
-                { type = "slider", key = "arrowSize", label = "Minimap arrow size", min = 8, max = 64, step = 1, unit = "px",
+                { type = "slider", key = "arrowSize", label = "Minimap arrow size", min = 18, max = 64, step = 1, unit = "px",
                   desc = "The game's arrow is underneath and peeks out when this is small; a bigger size or a solid style hides it.",
                   disabled = function(get) return not get("arrow") end },
                 { type = "slider", key = "mapArrowSize", label = "World map arrow size", min = 6, max = 48, step = 1, unit = "px",
