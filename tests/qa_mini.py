@@ -15,13 +15,15 @@ local function object()
  t.SetAlpha=function(self,a)self.alpha=a end
  t.CreateTexture=object
  t.SetAllPoints=noop;t.SetTexture=noop;t.SetVertexColor=noop;t.SetMouseClickEnabled=noop;t.SetMouseMotionEnabled=noop
+ t.RegisterEvent=noop;t.UnregisterEvent=noop
  return t
 end
 local layer
 local created=0
 function CreateFrame(kind,name,parent)
  local t=object()
- if parent==Minimap then layer=t else created=created+1 end
+ -- Pins only (parented to the layer); event frames have no parent.
+ if parent==Minimap then layer=t elseif parent then created=created+1 end
  return t
 end
 Minimap={GetWidth=function()return 200 end,GetHeight=function()return 200 end}
@@ -33,6 +35,7 @@ local p={x=.5,y=.5}
 C_Map={GetMapInfo=C_Map.GetMapInfo,GetMapWorldSize=function()return 1000,1000 end,GetPlayerMapPosition=function()return p end,GetBestMapForUnit=function()return map end}
 C_Minimap={GetViewRadius=function()return range end}
 DaylightUI.IsSecret=function(x) return false end
+DaylightUI.On=noop
 local row={block={kind="quest",quest={id=7}},IsVisible=function()return true end,IsMouseOver=function()return false end}
 local journalIDs
 local ns={Rows={Hover=function(f,on)f.lit=on end}, Tracker={frames={row}},Clicks={},Journal={MapHover=function(ids)journalIDs=ids end}}

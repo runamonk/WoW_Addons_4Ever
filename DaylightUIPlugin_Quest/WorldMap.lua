@@ -51,7 +51,7 @@ function Q.PaintPin(self, point, size)
     self.point = point
     self.iconSize = size
     self:SetSize(size, size)
-    self.icon:SetTexture(media .. style.icon .. ".png")
+    self.icon:SetTexture(style.file or (media .. style.icon .. ".png"))
     if style.tint then self.icon:SetVertexColor(unpack(style.tint))
     else self.icon:SetVertexColor(1, 1, 1) end
     -- A small badge in the corner (which profession a trainer teaches).
@@ -348,6 +348,24 @@ local function hotspots(map, settings, add)
     end
 end
 
+-- Daylight's flight masters, for the minimap (the world map has Daylight's own
+-- pins): its list, its settings (yours only, or both sides) and its symbol in
+-- its faction colors.
+function Q.Flights(map, add)
+    local skins = DaylightUI:GetModule("Skins")
+    local pins = skins and skins.enabled and type(skins.ns) == "table" and skins.ns.MapPins
+    if not (pins and pins.For and pins.Shows) then return end
+    for _, p in ipairs(pins.For(map) or {}) do
+        if p.family == "flight" and pins.Shows(p) then
+            local kind = "flight" .. (p.side or 3)
+            art[kind] = art[kind] or { priority = 0, service = true, label = "Flight master",
+                file = "Interface\\AddOns\\DaylightUI\\Media\\mappin-flight.png" }
+            art[kind].tint = pins.Color and pins.Color(p) or nil
+            add(kind, p.x, p.y, nil, p.lines and p.lines[1] and p.lines[1][1] or "Flight master")
+        end
+    end
+end
+
 function Q.MapPoints(map, miniX, miniY)
     local settings = Q.module.db
     local points = {}
@@ -379,6 +397,7 @@ function Q.MapPoints(map, miniX, miniY)
     if miniX then Q.Collect(map, settings, add) else hotspots(map, settings, add) end
     Q.Notable(map, settings, add)
     Q.Services(map, settings, add)
+    if miniX then Q.Flights(map, add) end
     return points
 end
 
