@@ -45,7 +45,7 @@ local defaults = {
     available = true, low = false, repeatable = true,
     minimap = true, miniSize = 16, hover = true, continents = true, rares = true, named = true, hideCovered = true,
     trackMail = false, trackAuction = false, trackClass = true, trackActive = true,
-    hideStock = true, arrow = true, arrowColor = { 1, 0.84, 0.2 },
+    hideStock = true,
 }
 for _, p in ipairs(Q.professions) do defaults["track_" .. p.key] = false end
 for _, v in ipairs(Q.vendors) do defaults["vendor_" .. v.key] = false end
@@ -75,12 +75,6 @@ DaylightUI:RegisterModule("QuestAssistant", {
                 { type = "toggle", key = "hideStock", label = "Hide the game's own icons for these",
                   desc = "Turns off the game's minimap tracking for what these markers show: flight masters, mailboxes, trainers, innkeepers and other services. Switched back on when this is off.",
                   disabled = function(get) return not get("minimap") end },
-            } },
-            { label = "Player arrow", switch = "arrow", items = {
-                { type = "toggle", key = "arrow", label = "Daylight player arrow",
-                  desc = "A plain arrow in place of the game's on the minimap, in a color of your choice." },
-                { type = "color", key = "arrowColor", label = "Arrow color",
-                  disabled = function(get) return not get("arrow") end },
             } },
             { label = "Objectives", switch = "objectives", items = {
                 { type = "toggle", key = "objectives", label = "Unfinished objectives",

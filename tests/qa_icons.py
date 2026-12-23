@@ -272,12 +272,6 @@ poly(m,[(30,78),(98,78),(98,90),(30,90)])
 poly(m,[(58,90),(70,90),(70,110),(58,110)])
 circle(m,64,114,9)
 save('weaponmaster',m,'#e0c48a')
-m=shape()
-# Player arrow: Daylight's waypoint chevron, white so the game can tint it.
-poly(m,[(64,8),(110,118),(64,92),(18,118)])
-save('player',m,'#ffffff')
-# Nothing at all: put in place of the game's own player arrow.
-Image.new('RGBA',(16,16),(0,0,0,0)).save(dest/'blank.png')
 preview=Image.new('RGB',(128*len(icons),210),'#cfa15d')
 ImageDraw.Draw(preview).rectangle((0,158,128*len(icons),210),fill='#485c96')
 for n,icon in enumerate(icons):

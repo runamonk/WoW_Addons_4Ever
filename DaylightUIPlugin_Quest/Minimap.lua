@@ -131,57 +131,10 @@ local function stock()
     end
 end
 
--- The player arrow: Daylight's chevron in the chosen color, in the middle of
--- the minimap, turning with you (or pointing up on a turning minimap). The
--- game's arrow can't be tinted, so it gets a blank picture while this shows;
--- back to its own whenever the facing isn't known (or the option is off).
-local STOCK_ARROW = "Interface\\Minimap\\MinimapArrow"
-local arrow, blanked
-local function blank(on)
-    if on == blanked or type(Minimap.SetPlayerTexture) ~= "function" then return end
-    blanked = on
-    Minimap:SetPlayerTexture(on and (Q.media .. "blank.png") or STOCK_ARROW)
-end
-
-local function turnArrow()
-    local facing = GetPlayerFacing and GetPlayerFacing()
-    if not number(facing) then
-        arrow:Hide()
-        return blank(false)
-    end
-    blank(true)
-    arrow.tex:SetRotation((GetCVarBool and GetCVarBool("rotateMinimap")) and 0 or facing)
-    arrow:Show()
-end
-
-local function paintArrow()
-    local db = Q.module.db
-    local on = db.arrow and type(Minimap.SetPlayerTexture) == "function"
-    if not on then
-        if arrow then arrow:Hide(); arrow:SetScript("OnUpdate", nil) end
-        return blank(false)
-    end
-    if not arrow then
-        arrow = CreateFrame("Frame", nil, Minimap)
-        arrow:SetSize(18, 18)
-        arrow:SetPoint("CENTER")
-        arrow.tex = arrow:CreateTexture(nil, "OVERLAY")
-        arrow.tex:SetAllPoints()
-        arrow.tex:SetTexture(Q.media .. "player.png")
-    end
-    -- Over our markers and the game's own.
-    arrow:SetFrameLevel(layer:GetFrameLevel() + 20)
-    local c = db.arrowColor or {}
-    arrow.tex:SetVertexColor(c[1] or c.r or 1, c[2] or c.g or 0.84, c[3] or c.b or 0.2)
-    arrow:SetScript("OnUpdate", turnArrow)
-    turnArrow()
-end
-
 function Q.RefreshMinimap()
     if not layer then return end
     zone = nil
     layer:SetShown(Q.module.db.minimap)
-    paintArrow()
     stock()
 end
 
