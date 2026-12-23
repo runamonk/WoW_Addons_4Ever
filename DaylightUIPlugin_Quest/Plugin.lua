@@ -45,7 +45,7 @@ local defaults = {
     available = true, low = false, repeatable = true,
     minimap = true, miniSize = 16, hover = true, continents = true, rares = true, named = true, hideCovered = true,
     trackMail = false, trackAuction = false, trackClass = true, trackActive = true,
-    hideStock = true, arrow = true, arrowStyle = "arrowhead", arrowSize = 18, mapArrowSize = 22,
+    hideStock = true, arrow = true, arrowStyle = "arrowhead", arrowSize = 22, mapArrowSize = 22,
     arrowAccent = false, arrowAlpha = 1, arrowColor = { 1, 0.84, 0.2 },
 }
 for _, p in ipairs(Q.professions) do defaults["track_" .. p.key] = false end
