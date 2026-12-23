@@ -215,17 +215,18 @@ local function toggle(key)
         if not duiOff(key) then DaylightUI:Set("Skins", dui, not checked(key)) end
         return
     end
+    if (key == "low" or key == "repeatable") and not Q.module.db.available then return end
     DaylightUI:Set("QuestAssistant", key, not Q.module.db[key])
 end
 
 -- Two lists of switches side by side, in Daylight's menu look (W.OpenMenu
 -- holds one list). Services and vendors on the left, professions on the right.
 local titles = { head = "Services", notable = "Notable mobs", vendors = "Vendors",
-    profs = "Profession trainers", map = "Map" }
+    profs = "Profession trainers", starts = "Quest starts", map = "Map" }
 local menuText = { trackMail = "Mailboxes", trackAuction = "Auction house", trackClass = "Class trainers",
     trackActive = "Active", rares = "Rares", named = "Named elites", fog = "Hide fog of war",
     dungeons = "Dungeons and raids", flights = "Flight masters", flightsAll = "Other faction's flights",
-    travel = "Boats and zeppelins" }
+    travel = "Boats and zeppelins", available = "Available", low = "Low level", repeatable = "Repeatable" }
 local columns = { { "head", "trackMail", "trackAuction", "trackClass" }, { "profs", "trackActive" } }
 -- Services that aren't vendors (head = true) sit with the mailboxes.
 for _, v in ipairs(Q.vendors) do
@@ -241,7 +242,7 @@ for _, p in ipairs(Q.professions) do
     table.insert(columns[2], "track_" .. p.key)
     menuText["track_" .. p.key] = p.label
 end
-for _, key in ipairs({ "map", "fog", "dungeons" }) do
+for _, key in ipairs({ "starts", "available", "low", "repeatable", "map", "fog", "dungeons" }) do
     table.insert(columns[2], key)
 end
 -- Each section A to Z by its label; the other faction's flights stay under
@@ -280,6 +281,7 @@ local function rowArt(key)
     if key == "trackActive" then return { icon = "profession" } end
     if key == "fog" then return { icon = "fog" } end
     if key == "rares" then return Q.art.rare end
+    if key == "available" then return Q.art.start end
     -- Daylight's own symbols for its own pins; flight masters in its faction colors.
     local dui = { dungeons = "dungeon", flights = "flight", flightsAll = "flight", travel = "boat" }
     if dui[key] then
@@ -314,7 +316,10 @@ local function paintPopup()
             local on = checked(r.key)
             r.check:SetShown(on)
             if on then r.check:SetVertexColor(style.Accent()) end
-            r:SetAlpha(duiKeys[r.key] and duiOff(r.key) and 0.4 or 1)
+            -- Low level and repeatable only add to available quests.
+            local off = (duiKeys[r.key] and duiOff(r.key))
+                or ((r.key == "low" or r.key == "repeatable") and not Q.module.db.available)
+            r:SetAlpha(off and 0.4 or 1)
         end
     end
 end

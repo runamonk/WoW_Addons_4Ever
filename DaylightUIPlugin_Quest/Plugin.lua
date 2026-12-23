@@ -74,13 +74,7 @@ DaylightUI:RegisterModule("QuestAssistant", {
                 { type = "toggle", key = "turnins", label = "Ready to turn in" },
                 { type = "toggle", key = "incomplete", label = "Turn-in locations for unfinished quests" },
             } },
-            { label = "Quest starts", items = {
-                { type = "toggle", key = "available", label = "Show available quests",
-                  desc = "Estimated from QuestieDB and your character. Some Forever quests have no recorded giver." },
-                { type = "toggle", key = "low", label = "Include low-level quests" },
-                { type = "toggle", key = "repeatable", label = "Include repeatable quests" },
-            } },
-            -- Rares and named elites are switched in the map's tracking menu.
+            -- Quest starts, rares and named elites are switched in the map's tracking menu.
           } },
     } },
     OnEnable = enable,
