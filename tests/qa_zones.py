@@ -60,6 +60,7 @@ local function make()
 end
 CreateFrame=function(kind,name,parent) local f=make();f.parent=parent;if parent==WorldMapFrame then list=f end;return f end
 function WorldMapFrame:AcquirePin(template,p,s)
+ if template~="DaylightQuestAssistantPinTemplate" then return end -- the player arrow isn't modelled
  local f=CreateFromMixins(DaylightQuestAssistantPinMixin,make());f:OnLoad();f:OnAcquired(p,s);table.insert(pins,f)
 end
 map=1415;provider:RefreshAllData();assert(#pins==2)

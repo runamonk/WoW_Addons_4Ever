@@ -415,8 +415,76 @@ function Q.Matches(point, q)
     return false
 end
 
+-- The player arrow on the world map, the same chevron and color as on the
+-- minimap. The game's own player dot is shrunk to nothing through its group
+-- members provider (party and raid dots stay), and put back at its old size
+-- when the option is off.
+local PLAYER = "DaylightQuestAssistantPlayerTemplate"
+local Player = {}
+
+function Player:OnLoad()
+    -- Over the other pins; the group members level when the map has one.
+    local levels = WorldMapFrame.GetPinFrameLevelsManager and WorldMapFrame:GetPinFrameLevelsManager()
+    local defs = levels and levels.definitions
+    self:UseFrameLevelType(defs and defs.PIN_FRAME_LEVEL_GROUP_MEMBER and "PIN_FRAME_LEVEL_GROUP_MEMBER"
+        or "PIN_FRAME_LEVEL_AREA_POI")
+    self:SetScalingLimits(1, 1, 1.2)
+    self.tex = self:CreateTexture(nil, "OVERLAY", nil, 7)
+    self.tex:SetAllPoints()
+    self.tex:SetTexture(media .. "player.png")
+    self:SetScript("OnUpdate", self.OnUpdate)
+end
+
+function Player:OnAcquired()
+    local db = Q.module.db
+    self:SetSize(db.arrowSize, db.arrowSize)
+    local c = db.arrowColor or {}
+    self.tex:SetVertexColor(c[1] or c.r or 1, c[2] or c.g or 0.84, c[3] or c.b or 0.2)
+end
+
+function Player:OnUpdate()
+    local map = self:GetMap():GetMapID()
+    local pos = map and C_Map.GetPlayerMapPosition(map, "player")
+    local facing = GetPlayerFacing and GetPlayerFacing()
+    local x, y = pos and pos.x, pos and pos.y
+    if type(x) ~= "number" or type(facing) ~= "number" or DaylightUI.IsSecret(x) then return self.tex:Hide() end
+    self:SetPosition(x, y)
+    self.tex:SetRotation(facing)
+    self.tex:Show()
+end
+
+local stockPlayerSize
+local function stockPlayer(show)
+    for p in pairs(WorldMapFrame.dataProviders or {}) do
+        if type(p) == "table" and type(p.SetUnitPinSize) == "function" and type(p.ShouldShowUnit) == "function" then
+            local sizes = p.GetUnitPinSizesTable and p:GetUnitPinSizesTable()
+            if sizes and sizes.player ~= nil then
+                if show then
+                    if stockPlayerSize then p:SetUnitPinSize("player", stockPlayerSize) end
+                    stockPlayerSize = nil
+                else
+                    stockPlayerSize = stockPlayerSize or sizes.player
+                    p:SetUnitPinSize("player", 0)
+                end
+                if p.pin and p.pin.SynchronizePinSizes then p.pin:SynchronizePinSizes() end
+            end
+            return
+        end
+    end
+end
+
+local function placePlayer(self)
+    local map = self:GetMap()
+    map:RemoveAllPinsByTemplate(PLAYER)
+    local on = Q.module.db.arrow == true
+    -- Only when it changes, so the game's sizes aren't touched for nothing.
+    if on ~= (stockPlayerSize ~= nil) then stockPlayer(not on) end
+    if on then map:AcquirePin(PLAYER) end
+end
+
 local function draw(self)
     clear(self)
+    placePlayer(self)
     local map = self:GetMap():GetMapID()
     if not map or not Q.module.db.on then return end
     local info = C_Map.GetMapInfo(map)
@@ -604,6 +672,49 @@ local function watchZoom()
     end)
 end
 
+-- The game's own quest pins (QuestPinTemplate, shown with "Quest objectives on
+-- the map"), in our look: its ring, pressed, highlight and icon go see-through
+-- and our art sits on top, three dots while in progress, the turn-in mark when
+-- done. The pin stays the game's: tooltip, click and tracker link. Read from
+-- its icon, so a recycled pin repaints when the game sets a new one; icons we
+-- don't know (numbered ones) keep the game's look. Off with our world map markers.
+local QUEST_PIN = "QuestPinTemplate"
+
+local function questPinArt(atlas)
+    if type(atlas) ~= "string" then return nil end
+    if atlas:find("In%-Progress") then return "progress" end
+    if atlas:find("Complete") or atlas:find("[Tt]urn[Ii]n") then return "turnin" end
+end
+
+local function restyle(pin)
+    local icon = pin.Display and pin.Display.Icon
+    if not icon then return end
+    if not pin.daylight then
+        pin.daylight = pin:CreateTexture(nil, "OVERLAY", nil, 7)
+        pin.daylight:SetPoint("CENTER")
+        hooksecurefunc(icon, "SetAtlas", function() restyle(pin) end)
+        -- A little bigger under the mouse, like our own pins.
+        pin:HookScript("OnEnter", function(self) self.daylightOver = true; restyle(self) end)
+        pin:HookScript("OnLeave", function(self) self.daylightOver = nil; restyle(self) end)
+    end
+    local file = Q.module.db.on and questPinArt(icon:GetAtlas()) or nil
+    -- By name: a pin without one of these would end an ipairs list early.
+    for _, key in ipairs({ "NormalTexture", "PushedTexture", "HighlightTexture", "Display" }) do
+        if pin[key] then pin[key]:SetAlpha(file and 0 or 1) end
+    end
+    pin.daylight:SetShown(file ~= nil)
+    if not file then return end
+    local size = pin:GetWidth() * (pin.daylightOver and 1.2 or 1)
+    pin.daylight:SetTexture(media .. file .. ".png")
+    pin.daylight:SetVertexColor(unpack(art.turnin.tint))
+    pin.daylight:SetSize(size, size)
+end
+
+local function restyleQuestPins()
+    if not WorldMapFrame:IsShown() then return end
+    for pin in WorldMapFrame:EnumeratePinsByTemplate(QUEST_PIN) do restyle(pin) end
+end
+
 local queued = false
 function Q.Refresh()
     if queued then return end
@@ -611,6 +722,7 @@ function Q.Refresh()
     C_Timer.After(0.1, function()
         queued = false
         if provider and WorldMapFrame:IsShown() then provider:RefreshAllData() end
+        restyleQuestPins()
         Q.RefreshMinimap()
     end)
 end
@@ -618,10 +730,18 @@ end
 function Q.Attach()
     if provider then return end
     DaylightQuestAssistantPinMixin = CreateFromMixins(MapCanvasPinMixin, Pin)
+    DaylightQuestAssistantPlayerMixin = CreateFromMixins(MapCanvasPinMixin, Player)
     provider = CreateFromMixins(MapCanvasDataProviderMixin)
     provider.RemoveAllData = clear
     provider.RefreshAllData = draw
     WorldMapFrame:AddDataProvider(provider)
+    -- The game's quest pins, each time it lays some out (once a frame at most).
+    local pending = false
+    hooksecurefunc(WorldMapFrame, "AcquirePin", function(_, kind)
+        if kind ~= QUEST_PIN or pending then return end
+        pending = true
+        C_Timer.After(0, function() pending = false; restyleQuestPins() end)
+    end)
     watchZoom()
     Q.ServiceButton()
     Q.Refresh()

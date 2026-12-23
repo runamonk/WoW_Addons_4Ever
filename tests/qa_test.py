@@ -29,6 +29,12 @@ C_QuestLog={
 }
 local function noop() end
 function CreateFrame() return {RegisterEvent=noop,SetScript=function(_,_,f) event=f end} end
+-- The game's post-hook: the original runs, then the hook with the same arguments.
+function hooksecurefunc(t,k,f)
+ if type(t)=="string" then t,k,f=_G,t,k end
+ local old=t[k]
+ t[k]=function(...) local r={old(...)};f(...);return unpack(r) end
+end
 function CreateFromMixins(...)
  local t={};for _,m in ipairs({...}) do for k,v in pairs(m) do t[k]=v end end;return t end
 SlashCmdList={}
@@ -45,8 +51,11 @@ GameTooltip=dummy
 C_Texture={GetAtlasInfo=function() return true end}
 MapCanvasPinMixin={UseFrameLevelType=noop,SetScalingLimits=noop,CreateTexture=function() return dummy end,CreateFontString=function() return dummy end, SetPosition=noop,SetSize=noop}
 pins={}; map=1429
-WorldMapFrame={IsShown=function() return true end,GetMapID=function()return map end,AddDataProvider=function(_,p)provider=p end,RemoveAllPinsByTemplate=function() for _,pin in ipairs(pins) do pin:OnReleased() end pins={} end,
- AcquirePin=function(_,t,p,s) local pin=CreateFromMixins(DaylightQuestAssistantPinMixin);pin:OnLoad();pin:OnAcquired(p,s);pin:OnMouseEnter();pin:OnMouseLeave();table.insert(pins,pin) end}
+WorldMapFrame={IsShown=function() return true end,GetMapID=function()return map end,AddDataProvider=function(_,p)provider=p end,RemoveAllPinsByTemplate=function(_,t) if t~="DaylightQuestAssistantPinTemplate" then return end for _,pin in ipairs(pins) do pin:OnReleased() end pins={} end,
+ -- The game's own pins (quest POIs) aren't modelled: none to walk.
+ EnumeratePinsByTemplate=function() return function() end end,
+ -- Only the quest pins are modelled; the player arrow pin is left out.
+ AcquirePin=function(_,t,p,s) if t~="DaylightQuestAssistantPinTemplate" then return end local pin=CreateFromMixins(DaylightQuestAssistantPinMixin);pin:OnLoad();pin:OnAcquired(p,s);pin:OnMouseEnter();pin:OnMouseLeave();table.insert(pins,pin) end}
 Q={}
 ''')
 for row in (a/(a.name+'.toc')).read_text().splitlines():

@@ -273,6 +273,10 @@ poly(m,[(58,90),(70,90),(70,110),(58,110)])
 circle(m,64,114,9)
 save('weaponmaster',m,'#e0c48a')
 m=shape()
+# Quest in progress (the game's own quest pins): three dots.
+for x in (30,64,98): circle(m,x,64,13)
+save('progress',m,'#ffffff')
+m=shape()
 # Player arrow: Daylight's waypoint chevron, drawn over the game's own arrow
 # (which addons can't hide) and big enough to cover it.
 poly(m,[(64,8),(110,118),(64,92),(18,118)])

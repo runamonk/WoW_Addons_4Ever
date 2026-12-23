@@ -58,7 +58,7 @@ DaylightUI:RegisterModule("QuestAssistant", {
           groups = {
             { label = "World map", switch = "on", items = {
                 { type = "toggle", key = "on", label = "Show world map markers",
-                  desc = "Everything this plugin draws on the world map: quests, services, rares and zone badges. The minimap has its own switch." },
+                  desc = "Everything this plugin draws on the world map: quests, services, rares and zone badges, and the game's own quest pins in this look. The minimap has its own switch." },
                 { type = "slider", key = "size", label = "World map marker size", min = 14, max = 32, step = 1, unit = "px",
                   desc = "The size of every marker this plugin puts on the world map.",
                   disabled = function(get) return not get("on") end },
@@ -78,7 +78,7 @@ DaylightUI:RegisterModule("QuestAssistant", {
             } },
             { label = "Player arrow", switch = "arrow", items = {
                 { type = "toggle", key = "arrow", label = "Daylight player arrow",
-                  desc = "A solid arrow over the game's own on the minimap, which addons can't hide, in a color of your choice." },
+                  desc = "Your arrow on the minimap and world map in a color of your choice. On the minimap it covers the game's own, which addons can't hide." },
                 { type = "slider", key = "arrowSize", label = "Arrow size", min = 28, max = 48, step = 1, unit = "px",
                   desc = "Big enough to cover the game's arrow underneath.",
                   disabled = function(get) return not get("arrow") end },

@@ -7,4 +7,13 @@
             </OnLoad>
         </Scripts>
     </Frame>
+    <!-- The player arrow on the world map: only drawn, never clicked. -->
+    <Frame name="DaylightQuestAssistantPlayerTemplate" mixin="DaylightQuestAssistantPlayerMixin" virtual="true">
+        <Scripts>
+            <OnLoad>
+                self:SetMouseClickEnabled(false)
+                self:SetMouseMotionEnabled(false)
+            </OnLoad>
+        </Scripts>
+    </Frame>
 </Ui>
