@@ -265,6 +265,13 @@ m=shape()
 poly(m,[(30,14),(50,14),(64,30),(78,14),(98,14),(98,104),(64,118),(30,104)])
 poly(m,[(64,48),(78,62),(64,82),(50,62)],0)
 save('guild',m,'#7fd69a')
+m=shape()
+# Weapon master: an upright sword.
+poly(m,[(56,14),(64,4),(72,14),(72,78),(56,78)])
+poly(m,[(30,78),(98,78),(98,90),(30,90)])
+poly(m,[(58,90),(70,90),(70,110),(58,110)])
+circle(m,64,114,9)
+save('weaponmaster',m,'#e0c48a')
 preview=Image.new('RGB',(128*len(icons),210),'#cfa15d')
 ImageDraw.Draw(preview).rectangle((0,158,128*len(icons),210),fill='#485c96')
 for n,icon in enumerate(icons):

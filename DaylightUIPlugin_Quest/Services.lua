@@ -64,6 +64,8 @@ Q.vendors = {
     { key = "spirit", label = "Spirit healer", icon = "spirit", flag = "SPIRIT_HEALER", head = true },
     { key = "battle", label = "Battlemaster", icon = "battlemaster", flag = "BATTLEMASTER", head = true },
     { key = "guild", label = "Guild master", icon = "guild", flag = "PETITIONER", head = true },
+    -- No flag of their own: a trainer with exactly this title.
+    { key = "weaponmaster", label = "Weapon master", icon = "weaponmaster", trainerTitle = "Weapon Master", head = true },
 }
 
 local function has(value, flag)
@@ -119,7 +121,7 @@ local function index(id)
     -- Every service it offers, plus the first group its title fits.
     local matched = false
     for _, v in ipairs(Q.vendors) do
-        local hit = v.flag and has(f, flags[v.flag])
+        local hit = (v.flag and has(f, flags[v.flag])) or (trainer and v.trainerTitle == title)
         if not hit and v.match and vendor and not matched then
             for _, word in ipairs(v.match) do
                 if title:find(word, 1, true) then hit, matched = true, true; break end
