@@ -45,7 +45,7 @@ local defaults = {
     available = true, low = false, repeatable = true,
     minimap = true, miniSize = 16, hover = true, continents = true, rares = true, named = true, hideCovered = true,
     trackMail = false, trackAuction = false, trackClass = true, trackActive = true,
-    hideStock = true, arrow = true, arrowStyle = "arrowhead", arrowSize = 22, mapArrowSize = 22,
+    hideStock = true, arrow = true, arrowStyle = "faceted", arrowSize = 22, mapArrowSize = 22,
     arrowAccent = false, arrowAlpha = 1, arrowColor = { 1, 0.84, 0.2 },
 }
 for _, p in ipairs(Q.professions) do defaults["track_" .. p.key] = false end
@@ -81,8 +81,8 @@ DaylightUI:RegisterModule("QuestAssistant", {
                 { type = "toggle", key = "arrow", label = "Daylight player arrow",
                   desc = "Your arrow on the minimap and world map in a color of your choice. On the minimap it covers the game's own, which addons can't hide." },
                 { type = "dropdown", key = "arrowStyle", label = "Arrow style",
-                  values = { arrowhead = "Arrowhead", chevron = "Chevron", dart = "Dart", teardrop = "Teardrop", pointer = "Pointer", game = "Game arrow" },
-                  order = { "arrowhead", "chevron", "dart", "teardrop", "pointer", "game" },
+                  values = { faceted = "Faceted", arrowhead = "Arrowhead", chevron = "Chevron", dart = "Dart", teardrop = "Teardrop", pointer = "Pointer", game = "Game arrow" },
+                  order = { "faceted", "arrowhead", "chevron", "dart", "teardrop", "pointer", "game" },
                   desc = "The same shape on both maps. Game arrow is the game's own, in your color.",
                   disabled = function(get) return not get("arrow") end },
                 { type = "slider", key = "arrowSize", label = "Minimap arrow size", min = 18, max = 64, step = 1, unit = "px",

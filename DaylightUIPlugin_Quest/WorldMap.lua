@@ -425,10 +425,10 @@ local Player = {}
 
 -- The player arrow's picture, color and opacity, for both maps: the chosen
 -- style, and the accent or the picked color.
-Q.ARROW_STYLES = { arrowhead = true, chevron = true, dart = true, teardrop = true, pointer = true, game = true }
+Q.ARROW_STYLES = { faceted = true, arrowhead = true, chevron = true, dart = true, teardrop = true, pointer = true, game = true }
 function Q.ArrowLook()
     local db = Q.module.db
-    local style = Q.ARROW_STYLES[db.arrowStyle] and db.arrowStyle or "arrowhead"
+    local style = Q.ARROW_STYLES[db.arrowStyle] and db.arrowStyle or "faceted"
     local r, g, b
     if db.arrowAccent then
         r, g, b = DaylightUI.Style.Accent()

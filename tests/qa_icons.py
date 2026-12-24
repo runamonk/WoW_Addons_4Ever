@@ -294,6 +294,18 @@ save('player-arrowhead',m,'#ffffff')
 m=shape()
 poly(m,small([(64,8),(110,118),(64,92),(18,118)]))
 save('player-chevron',m,'#ffffff')
+# Faceted: a notched arrowhead with a ridge down the middle, the right face in
+# shadow (gray, so the tint still colors both).
+m=shape()
+poly(m,small([(64,8),(108,116),(64,86),(20,116)]))
+save('player-faceted',m,'#ffffff')
+im=icons[-1]
+px=im.load()
+for x in range(64,128):
+    for y in range(128):
+        r,g,b,a=px[x,y]
+        px[x,y]=(r*7//10,g*7//10,b*7//10,a)
+im.save(dest/'player-faceted.png')
 m=shape()
 poly(m,small([(64,4),(94,118),(64,98),(34,118)]))
 save('player-dart',m,'#ffffff')
