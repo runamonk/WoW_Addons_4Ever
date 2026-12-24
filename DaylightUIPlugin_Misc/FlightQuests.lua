@@ -1,7 +1,6 @@
 -- Flight map quests: when the flight master's map opens, badges sit beside
--- the flight points. Gold counts quests ready to hand in nearest that flight point
--- (in its zone when there's one); brown counts unfinished quests whose objectives are
--- nearest it. Each quest shows at one flight point only.
+-- the flight points. Gold counts quests ready to hand in nearest that flight point;
+-- brown counts unfinished quests whose objectives are nearest it. Each quest shows at one flight point only.
 -- Hover one for the quests. Turn-in spots come from the game's own quest map data,
 -- so only quests the game puts on the world map count.
 
@@ -116,10 +115,7 @@ local function spotsOn(cont, want)
                     local x, y = minX + q.x * (maxX - minX), minY + q.y * (maxY - minY)
                     if x >= 0 and x <= 1 and y >= 0 and y <= 1 then
                         seen[q.questID] = true
-                        -- Zone maps overlap (the Barrens lists Stonetalon's quests at
-                        -- its edge), so the zone is the one the spot lands in.
-                        local at = zoneAt(cont, x, y)
-                        out[#out + 1] = { id = q.questID, x = x, y = y, zone = at and at.mapID or z.mapID }
+                        out[#out + 1] = { id = q.questID, x = x, y = y }
                     end
                 end
             end
@@ -291,16 +287,17 @@ local function draw()
         end
     end
     if #points == 0 then return end
-    -- Each quest shows at one flight point only: the nearest to where the game puts it.
+    -- Each quest shows at one flight point only: the nearest to where the game
+    -- puts it, whatever zone that point is in (no zone passed).
     local ready = readyQuests()
     for _, q in ipairs(spotsOn(cont, ready)) do
-        local pt = nearest(points, q.zone, q.x, q.y)
+        local pt = nearest(points, nil, q.x, q.y)
         pt.done[#pt.done + 1] = q.id
     end
     local m = DaylightUI:GetModule("FlightQuests")
     local active = m.db.zones and activeQuests(ready) or {}
     for _, q in ipairs(spotsOn(cont, active)) do
-        local pt = nearest(points, q.zone, q.x, q.y)
+        local pt = nearest(points, nil, q.x, q.y)
         pt.active[#pt.active + 1] = q.id
         active[q.id] = nil
     end
