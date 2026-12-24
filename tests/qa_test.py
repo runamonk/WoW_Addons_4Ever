@@ -49,7 +49,7 @@ MapCanvasDataProviderMixin={GetMap=function() return WorldMapFrame end}
 local dummy=setmetatable({},{__index=function() return noop end})
 GameTooltip=dummy
 C_Texture={GetAtlasInfo=function() return true end}
-MapCanvasPinMixin={UseFrameLevelType=noop,SetScalingLimits=noop,CreateTexture=function() return dummy end,CreateFontString=function() return dummy end, SetPosition=noop,SetSize=noop}
+MapCanvasPinMixin={UseFrameLevelType=noop,SetScalingLimits=noop,CreateTexture=function() return dummy end,CreateFontString=function() return dummy end, SetPosition=noop,SetSize=noop,GetMap=function() return WorldMapFrame end}
 pins={}; map=1429
 WorldMapFrame={IsShown=function() return true end,GetMapID=function()return map end,AddDataProvider=function(_,p)provider=p end,RemoveAllPinsByTemplate=function(_,t) if t~="DaylightQuestAssistantPinTemplate" then return end for _,pin in ipairs(pins) do pin:OnReleased() end pins={} end,
  -- The game's own pins (quest POIs) aren't modelled: none to walk.

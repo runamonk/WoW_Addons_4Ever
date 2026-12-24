@@ -20,6 +20,19 @@ function Q.Highlight(pin)
     if pin.count then pin.count:SetAlpha(alpha) end
     if pin.badge then pin.badge:SetAlpha(alpha) end
     if pin.leader then pin.leader:SetAlpha(alpha); pin.dot:SetAlpha(alpha) end
+    -- The marker whose waypoint is set: an accent ring behind it.
+    local selected = not pin.point.zone and Q.IsWaypoint(pin.mapID, pin.point.x, pin.point.y)
+    if selected and not pin.ring then
+        pin.ring = pin:CreateTexture(nil, "BACKGROUND")
+        pin.ring:SetPoint("CENTER", pin.icon)
+        pin.ring:SetTexture(Q.media .. "selected.png")
+    end
+    if pin.ring then
+        pin.ring:SetShown(selected)
+        pin.ring:SetSize(size * 1.5, size * 1.5)
+        pin.ring:SetVertexColor(DaylightUI.Style.Accent())
+        pin.ring:SetAlpha(alpha)
+    end
 end
 
 local function repaint()

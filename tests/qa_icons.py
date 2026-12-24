@@ -276,6 +276,11 @@ m=shape()
 # Quest in progress (the game's own quest pins): three dots.
 for x in (30,64,98): circle(m,x,64,13)
 save('progress',m,'#ffffff')
+# Selected: a ring behind the marker whose waypoint is set (tinted with the accent).
+m=shape()
+circle(m,64,64,54)
+circle(m,64,64,44,0)
+save('selected',m,'#ffffff')
 # Player arrow styles, drawn over the game's own arrow (which addons can't
 # hide). Pointing up, at three quarters of the canvas around the middle (the
 # size picked in game); white so the color comes from the settings.

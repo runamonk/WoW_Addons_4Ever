@@ -37,6 +37,16 @@ local function focusedQuest()
     end
 end
 
+-- Is this spot the waypoint a marker click set, and still the one followed?
+function Q.IsWaypoint(map, x, y)
+    local mine, st = Q.waypoint, C_SuperTrack
+    if not (mine and map == mine.map and x == mine.x and y == mine.y) then return false end
+    if not (st and st.IsSuperTrackingUserWaypoint and st.IsSuperTrackingUserWaypoint()) then return false end
+    local now = C_Map.GetUserWaypoint and C_Map.GetUserWaypoint()
+    return now ~= nil and now.uiMapID == mine.map and math.abs(now.position.x - mine.x) < 1e-4
+        and math.abs(now.position.y - mine.y) < 1e-4
+end
+
 -- Click a marker: the game's waypoint goes there and DaylightUI's arrow follows it.
 local hinted
 function Q.SetWaypoint(point, map)

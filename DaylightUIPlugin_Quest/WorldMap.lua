@@ -90,6 +90,7 @@ function Pin:OnAcquired(point, size)
     end
     -- A reused pin starts at its spot; Q.Spread moves it if it must.
     if self.leader then self.leader:Hide(); self.dot:Hide() end
+    self.mapID = self:GetMap():GetMapID()
     Q.PaintPin(self, point, size)
     self:SetPosition(point.x, point.y)
 end
@@ -726,11 +727,27 @@ local function restyle(pin)
         if pin[key] then pin[key]:SetAlpha(file and 0 or 1) end
     end
     pin.daylight:SetShown(file ~= nil)
+    -- The quest the game follows (a click on its pin): our accent ring, as the
+    -- game's own selected look is see-through with the rest.
+    local st = C_SuperTrack
+    local selected = file ~= nil and pin.questID ~= nil and st and st.GetSuperTrackedQuestID
+        and st.GetSuperTrackedQuestID() == pin.questID
+        and not (st.IsSuperTrackingUserWaypoint and st.IsSuperTrackingUserWaypoint())
+    if selected and not pin.daylightRing then
+        pin.daylightRing = pin:CreateTexture(nil, "OVERLAY", nil, 6)
+        pin.daylightRing:SetPoint("CENTER")
+        pin.daylightRing:SetTexture(media .. "selected.png")
+    end
+    if pin.daylightRing then pin.daylightRing:SetShown(selected) end
     if not file then return end
     local size = pin:GetWidth() * (pin.daylightOver and 1.2 or 1)
     pin.daylight:SetTexture(media .. file .. ".png")
     pin.daylight:SetVertexColor(unpack(art.turnin.tint))
     pin.daylight:SetSize(size, size)
+    if selected then
+        pin.daylightRing:SetSize(size * 1.5, size * 1.5)
+        pin.daylightRing:SetVertexColor(DaylightUI.Style.Accent())
+    end
 end
 
 local function restyleQuestPins()

@@ -38,6 +38,7 @@ local function acquire(point, size)
         pin.icon = pin:CreateTexture(nil, "ARTWORK")
         pin.icon:SetPoint("CENTER")
     end
+    pin.mapID = zone
     Q.PaintPin(pin, point, size)
     active[point] = pin
     pin:Show()
