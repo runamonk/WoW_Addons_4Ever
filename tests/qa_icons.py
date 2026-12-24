@@ -294,17 +294,25 @@ save('player-arrowhead',m,'#ffffff')
 m=shape()
 poly(m,small([(64,8),(110,118),(64,92),(18,118)]))
 save('player-chevron',m,'#ffffff')
-# Faceted: a notched arrowhead with a ridge down the middle, the right face in
-# shadow (gray, so the tint still colors both).
-m=shape()
-poly(m,small([(64,8),(108,116),(64,86),(20,116)]))
+# Faceted: a notched arrowhead with a ridge down the middle and a smaller one
+# tucked behind it in the notch, so it's solid where the game's arrow would
+# peek through. The right faces are in shadow and the back piece a shade
+# darker (gray, so the tint still colors it all).
+front=shape()
+poly(front,small([(64,8),(108,98),(64,72),(20,98)]))
+back=shape()
+poly(back,small([(64,50),(98,122),(64,104),(30,122)]))
+m=ImageChops.lighter(front,back)
 save('player-faceted',m,'#ffffff')
 im=icons[-1]
 px=im.load()
-for x in range(64,128):
+fr=front.resize((128,128),Image.Resampling.LANCZOS).load()
+for x in range(128):
     for y in range(128):
+        k=7/10 if x>=64 else 1
+        if fr[x,y]<128: k*=0.78
         r,g,b,a=px[x,y]
-        px[x,y]=(r*7//10,g*7//10,b*7//10,a)
+        px[x,y]=(int(r*k),int(g*k),int(b*k),a)
 im.save(dest/'player-faceted.png')
 m=shape()
 poly(m,small([(64,4),(94,118),(64,98),(34,118)]))
