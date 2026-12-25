@@ -292,8 +292,9 @@ end
 -- A quest area under the mouse shades its quests' areas, as the game's pins do,
 -- through Daylight's journal (its own blob, so the map isn't tainted). nil puts
 -- back what the journal shows: its open quest's area, or none.
--- Our own area for those quests: a soft patch in the accent at each of their
--- mob and item spots (QuestLog.lua), merging where they overlap. On the map's
+-- Our own area for those quests: a soft light red patch (apart from the game's
+-- blue) at each of their mob and item spots (QuestLog.lua), merging where they
+-- overlap. On the map's
 -- canvas, at the game's quest area level, so it zooms with the map. Made with
 -- no parent and moved onto the canvas, which works in a fight too.
 local spotFrame, spotTex = nil, {}
@@ -313,7 +314,6 @@ local function drawSpots(point)
     spotFrame:SetFrameLevel(def and def.startLevel or 2007)
     local w, h = child:GetWidth(), child:GetHeight()
     local size = w * 0.05
-    local r, g, b = DaylightUI.Style.Accent()
     local n = 0
     for _, line in ipairs(point.lines) do
         for _, p in ipairs(line.id and Q.areaSpots and Q.areaSpots[line.id] or {}) do
@@ -325,7 +325,7 @@ local function drawSpots(point)
                 t:SetTexture(media .. "areaglow.png")
                 spotTex[n] = t
             end
-            t:SetVertexColor(r, g, b, 0.45)
+            t:SetVertexColor(1, 0.42, 0.36, 0.6)
             t:SetSize(size, size)
             t:ClearAllPoints()
             t:SetPoint("CENTER", spotFrame, "TOPLEFT", p[1] * w, -p[2] * h)
@@ -335,7 +335,7 @@ local function drawSpots(point)
 end
 
 local function lightAreas(point)
-    drawSpots(point)
+    drawSpots(point or Q.selectedArea)
     local mod = DaylightUI:GetModule("Quests")
     local journal = mod and mod.enabled and mod.ns and mod.ns.Journal
     if not (journal and journal.Light) then return end
@@ -608,6 +608,8 @@ end
 
 local function draw(self)
     clear(self)
+    Q.selectedArea = nil
+    drawSpots(nil)
     placePlayer(self)
     local map = self:GetMap():GetMapID()
     if not map or not Q.module.db.on then return end
@@ -642,7 +644,10 @@ local function draw(self)
     Q.searchWords = words
     for _, point in pairs(points) do
         if Q.Matches(point, Q.search) then self:GetMap():AcquirePin(template, point, Q.module.db.size) end
+        -- The selected quest area (its waypoint set) keeps its area drawn.
+        if point.style == art.area and Q.IsWaypoint(map, point.x, point.y) then Q.selectedArea = point end
     end
+    drawSpots(Q.selectedArea)
     Q.SpreadSoon()
 end
 
