@@ -936,9 +936,75 @@ local function restyle(pin)
     end
 end
 
+-- The game's map pin (WaypointLocationPinTemplate: an Icon, Tracked or
+-- Untracked, and a hover Highlight, checked in game) in our look. Its icon and
+-- highlight go see-through and our shape sits on top; the pin stays the game's,
+-- tooltip, Shift-click share and Ctrl-click remove included. Full strength while
+-- followed, a pulse ring then if wanted, a little bigger under the mouse.
+local WAYPOINT_PIN = "WaypointLocationPinTemplate"
+-- Flag and pin stand on the spot with their foot: shift up (and right) by this
+-- much of the size.
+local FOOT = { flag = { 0.19, 0.42 }, pin = { 0, 0.44 } }
+local WAYPOINT_STYLES = { diamond = true, dot = true, bullseye = true, star = true, flag = true, pin = true, crosshair = true }
+
+local function restyleWaypoint(pin)
+    local icon = pin.Icon
+    if not icon then return end
+    local db = Q.module.db
+    if not pin.daylight then
+        pin.daylight = pin:CreateTexture(nil, "OVERLAY", nil, 7)
+        pin.daylightPulse = pin:CreateTexture(nil, "OVERLAY", nil, 6)
+        pin.daylightPulse:SetTexture(media .. "selected.png")
+        pin.daylightPulse:SetPoint("CENTER")
+        local anim = pin.daylightPulse:CreateAnimationGroup()
+        anim:SetLooping("REPEAT")
+        local grow = anim:CreateAnimation("Scale")
+        grow:SetScaleFrom(0.6, 0.6)
+        grow:SetScaleTo(1.8, 1.8)
+        grow:SetDuration(1.4)
+        local fade = anim:CreateAnimation("Alpha")
+        fade:SetFromAlpha(0.9)
+        fade:SetToAlpha(0)
+        fade:SetDuration(1.4)
+        pin.daylightAnim = anim
+        hooksecurefunc(icon, "SetAtlas", function() restyleWaypoint(pin) end)
+        pin:HookScript("OnEnter", function(self) self.daylightOver = true; restyleWaypoint(self) end)
+        pin:HookScript("OnLeave", function(self) self.daylightOver = nil; restyleWaypoint(self) end)
+    end
+    local on = db.waypointPin
+    icon:SetAlpha(on and 0 or 1)
+    if pin.Highlight then pin.Highlight:SetAlpha(on and 0 or 1) end
+    pin.daylight:SetShown(on)
+    local atlas = icon:GetAtlas()
+    local followed = type(atlas) == "string" and not atlas:find("Untracked")
+    local pulse = on and followed and db.waypointPulse
+    pin.daylightPulse:SetShown(pulse)
+    if pulse then pin.daylightAnim:Play() else pin.daylightAnim:Stop() end
+    if not on then return end
+    local style = WAYPOINT_STYLES[db.waypointStyle] and db.waypointStyle or "diamond"
+    local size = db.waypointSize * (pin.daylightOver and 1.2 or 1)
+    local r, g, b
+    if db.waypointAccent then
+        r, g, b = DaylightUI.Style.Accent()
+    else
+        local c = db.waypointColor or {}
+        r, g, b = c[1] or c.r or 1, c[2] or c.g or 0.84, c[3] or c.b or 0.2
+    end
+    local foot = FOOT[style] or { 0, 0 }
+    pin.daylight:SetTexture(media .. "waypoint-" .. style .. ".png")
+    pin.daylight:SetVertexColor(r, g, b)
+    pin.daylight:SetAlpha(followed and 1 or 0.6)
+    pin.daylight:SetSize(size, size)
+    pin.daylight:ClearAllPoints()
+    pin.daylight:SetPoint("CENTER", pin, "CENTER", foot[1] * size, foot[2] * size)
+    pin.daylightPulse:SetSize(size * 1.4, size * 1.4)
+    pin.daylightPulse:SetVertexColor(r, g, b)
+end
+
 local function restyleQuestPins()
     if not WorldMapFrame:IsShown() then return end
     for pin in WorldMapFrame:EnumeratePinsByTemplate(QUEST_PIN) do restyle(pin) end
+    for pin in WorldMapFrame:EnumeratePinsByTemplate(WAYPOINT_PIN) do restyleWaypoint(pin) end
 end
 
 local queued = false
@@ -961,10 +1027,11 @@ function Q.Attach()
     provider.RemoveAllData = clear
     provider.RefreshAllData = draw
     WorldMapFrame:AddDataProvider(provider)
-    -- The game's quest pins, each time it lays some out (once a frame at most).
+    -- The game's quest and waypoint pins, each time it lays some out (once a
+    -- frame at most).
     local pending = false
     hooksecurefunc(WorldMapFrame, "AcquirePin", function(_, kind)
-        if kind ~= QUEST_PIN or pending then return end
+        if (kind ~= QUEST_PIN and kind ~= WAYPOINT_PIN) or pending then return end
         pending = true
         C_Timer.After(0, function() pending = false; restyleQuestPins() end)
     end)

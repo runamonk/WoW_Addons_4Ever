@@ -317,6 +317,29 @@ inner=shape(); dot(inner,64,78,18)
 m=ImageChops.subtract(m,inner)
 poly(m,small([(64,6),(84,36),(44,36)]))
 save('player-pointer',m,'#ffffff')
+# Waypoint pin styles, for the game's map waypoint in our look. White so the
+# color comes from the settings. Pin and flag point at the spot with their foot.
+def star(cx,cy,ro,ri,n=5):
+    return [(cx+(ro if i%2==0 else ri)*sin(pi*i/n),cy-(ro if i%2==0 else ri)*cos(pi*i/n)) for i in range(2*n)]
+m=shape(); poly(m,[(64,10),(112,64),(64,118),(16,64)])
+save('waypoint-diamond',m,'#ffffff')
+m=shape(); circle(m,64,64,40)
+save('waypoint-dot',m,'#ffffff')
+# Bullseye and pin: the ink fills their holes too (the solid shape for the edge).
+m=shape(); circle(m,64,64,52); circle(m,64,64,38,0); circle(m,64,64,20)
+solid=shape(); circle(solid,64,64,52)
+save('waypoint-bullseye',m,'#ffffff',solid)
+m=shape(); poly(m,star(64,68,56,24))
+save('waypoint-star',m,'#ffffff')
+m=shape(); poly(m,[(34,12),(46,12),(46,118),(34,118)]); poly(m,[(46,16),(110,36),(46,60)])
+save('waypoint-flag',m,'#ffffff')
+m=shape(); circle(m,64,46,38); poly(m,[(30,58),(98,58),(64,120)])
+solid=m.copy(); circle(m,64,46,15,0)
+save('waypoint-pin',m,'#ffffff',solid)
+m=shape(); circle(m,64,64,42); circle(m,64,64,31,0)
+for a,b,c,d in [(58,4,70,40),(58,88,70,124),(4,58,40,70),(88,58,124,70)]: poly(m,[(a,b),(c,b),(c,d),(a,d)])
+circle(m,64,64,8)
+save('waypoint-crosshair',m,'#ffffff')
 # A soft patch for a quest's own area where the game has none: white, fading
 # out from the middle, no ink edge. Many overlap into one area.
 glow=Image.new('RGBA',(128,128),(255,255,255,0))

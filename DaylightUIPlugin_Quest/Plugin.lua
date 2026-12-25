@@ -47,6 +47,8 @@ local defaults = {
     trackMail = false, trackAuction = false, trackClass = true, trackActive = true,
     hideStock = true, arrow = true, arrowStyle = "faceted", arrowSize = 22, mapArrowSize = 22,
     arrowAccent = false, arrowAlpha = 1, arrowColor = { 1, 0.84, 0.2 },
+    waypointPin = true, waypointStyle = "diamond", waypointSize = 24, waypointAccent = false,
+    waypointColor = { 1, 0.84, 0.2 }, waypointPulse = true,
 }
 for _, p in ipairs(Q.professions) do defaults["track_" .. p.key] = false end
 for _, v in ipairs(Q.vendors) do defaults["vendor_" .. v.key] = false end
@@ -99,6 +101,25 @@ DaylightUI:RegisterModule("QuestAssistant", {
                 { type = "slider", key = "arrowAlpha", label = "Arrow opacity", min = 0.2, max = 1, step = 0.05, unit = "%",
                   desc = "See-through lets the game's arrow show through on the minimap.",
                   disabled = function(get) return not get("arrow") end },
+            } },
+            { label = "Waypoint pin", switch = "waypointPin", items = {
+                { type = "toggle", key = "waypointPin", label = "Daylight waypoint pin",
+                  desc = "The game's map pin (a waypoint from a marker, a map link or a Ctrl-click) in this look. It still shares on Shift-click and goes on Ctrl-click." },
+                { type = "dropdown", key = "waypointStyle", label = "Pin style",
+                  values = { diamond = "Diamond", dot = "Dot", bullseye = "Bullseye", star = "Star", flag = "Flag", pin = "Pin", crosshair = "Crosshair" },
+                  order = { "diamond", "dot", "bullseye", "star", "flag", "pin", "crosshair" },
+                  desc = "Flag and pin stand on the spot; the others sit over it.",
+                  disabled = function(get) return not get("waypointPin") end },
+                { type = "slider", key = "waypointSize", label = "Pin size", min = 12, max = 48, step = 1, unit = "px",
+                  disabled = function(get) return not get("waypointPin") end },
+                { type = "toggle", key = "waypointAccent", label = "Use the accent color",
+                  desc = "Follows Daylight's accent, and changes with your theme.",
+                  disabled = function(get) return not get("waypointPin") end },
+                { type = "color", key = "waypointColor", label = "Pin color",
+                  disabled = function(get) return not get("waypointPin") or get("waypointAccent") end },
+                { type = "toggle", key = "waypointPulse", label = "Pulse",
+                  desc = "A ring breathes out from the pin while you follow it, so it's easy to find.",
+                  disabled = function(get) return not get("waypointPin") end },
             } },
             { label = "Objectives", switch = "objectives", items = {
                 { type = "toggle", key = "objectives", label = "Unfinished objectives",
