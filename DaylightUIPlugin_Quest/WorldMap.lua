@@ -292,15 +292,52 @@ end
 -- A quest area under the mouse shades its quests' areas, as the game's pins do,
 -- through Daylight's journal (its own blob, so the map isn't tainted). nil puts
 -- back what the journal shows: its open quest's area, or none.
--- Our own area for those quests: a soft light red patch (apart from the game's
+-- Our own area for those quests: a soft red patch (apart from the game's
 -- blue) at each of their mob and item spots (QuestLog.lua), merging where they
 -- overlap. On the map's
 -- canvas, at the game's quest area level, so it zooms with the map. Made with
 -- no parent and moved onto the canvas, which works in a fight too.
-local spotFrame, spotTex = nil, {}
+local spotFrame, spotTex, drawn = nil, {}, {}
 local SPOT_MAX = 300
+
+-- The area doesn't take the mouse (the map's clicks pass through), so the
+-- cursor is checked against its spots: over one, the quests there in a tooltip.
+-- Not while something else (a pin) has the tooltip.
+local tipKey
+local function spotTip(self)
+    local over, key = {}, ""
+    local cx, cy
+    if WorldMapFrame.GetNormalizedCursorPosition then cx, cy = WorldMapFrame:GetNormalizedCursorPosition() end
+    if cx and cy and #drawn > 0 then
+        local w, h, r = self:GetWidth(), self:GetHeight(), self.reach
+        for _, p in ipairs(drawn) do
+            if not over[p.id] and ((p.x - cx) * w) ^ 2 + ((p.y - cy) * h) ^ 2 <= r * r then
+                over[p.id] = true
+                over[#over + 1] = p.id
+                key = key .. p.id .. ","
+            end
+        end
+    end
+    local mine = GameTooltip:IsOwned(self)
+    if #over == 0 then
+        if mine then GameTooltip:Hide() end
+        tipKey = nil
+        return
+    end
+    if GameTooltip:IsShown() and not mine then return end
+    if mine and key == tipKey then return end
+    tipKey = key
+    GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
+    for _, id in ipairs(over) do
+        GameTooltip:AddLine(Q.BadgeLine(id).title, 1, 0.82, 0)
+    end
+    GameTooltip:AddLine("Quest area", 1, 1, 1)
+    GameTooltip:Show()
+end
+
 local function drawSpots(point)
     for _, t in ipairs(spotTex) do t:Hide() end
+    drawn = {}
     local child = point and WorldMapFrame.ScrollContainer and WorldMapFrame.ScrollContainer.Child
     if not child then return end
     if not spotFrame then
@@ -308,12 +345,15 @@ local function drawSpots(point)
         spotFrame:SetParent(child)
         spotFrame:SetAllPoints(child)
         spotFrame:EnableMouse(false)
+        spotFrame:SetScript("OnUpdate", spotTip)
+        spotFrame:SetScript("OnHide", function(self) if GameTooltip:IsOwned(self) then GameTooltip:Hide() end end)
     end
     local levels = WorldMapFrame.pinFrameLevelsManager
     local def = levels and levels.definitions and levels.definitions.PIN_FRAME_LEVEL_QUEST_BLOB
     spotFrame:SetFrameLevel(def and def.startLevel or 2007)
     local w, h = child:GetWidth(), child:GetHeight()
     local size = w * 0.05
+    spotFrame.reach = size * 0.4
     local n = 0
     for _, line in ipairs(point.lines) do
         for _, p in ipairs(line.id and Q.areaSpots and Q.areaSpots[line.id] or {}) do
@@ -325,11 +365,12 @@ local function drawSpots(point)
                 t:SetTexture(media .. "areaglow.png")
                 spotTex[n] = t
             end
-            t:SetVertexColor(1, 0.42, 0.36, 0.6)
+            t:SetVertexColor(1, 0.25, 0.2, 0.85)
             t:SetSize(size, size)
             t:ClearAllPoints()
             t:SetPoint("CENTER", spotFrame, "TOPLEFT", p[1] * w, -p[2] * h)
             t:Show()
+            drawn[n] = { x = p[1], y = p[2], id = line.id }
         end
     end
 end
