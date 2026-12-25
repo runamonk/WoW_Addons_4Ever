@@ -289,9 +289,35 @@ function Q.ShowFlightList(pin, ids, heading, glow)
     showList(pin, { heading = heading, lines = lines, glow = glow }, TaxiFrame)
 end
 
+-- A quest area under the mouse shades its quests' areas, as the game's pins do,
+-- through Daylight's journal (its own blob, so the map isn't tainted). nil puts
+-- back what the journal shows: its open quest's area, or none.
+local function lightAreas(point)
+    local mod = DaylightUI:GetModule("Quests")
+    local journal = mod and mod.enabled and mod.ns and mod.ns.Journal
+    if not (journal and journal.Light) then return end
+    if not point then
+        local S = journal.S
+        return journal.Light(S and S.page == "quest" and S.quest or nil)
+    end
+    local first
+    for _, line in ipairs(point.lines) do
+        if line.id and not first then
+            first = line.id
+            journal.Light(first)
+        elseif line.id and journal.blob then
+            pcall(journal.blob.DrawBlob, journal.blob, line.id, true)
+        end
+    end
+end
+
 function Pin:OnMouseEnter()
     local point = self.point
     if not point then return end
+    if point.style == art.area and not self.isMinimap then
+        self.lit = true
+        lightAreas(point)
+    end
     Q.HoverPin(self)
     if point.zone then return showList(self, point, WorldMapFrame) end
     if list and list.owner then list:Hide() end
@@ -324,6 +350,7 @@ function Pin:OnClick(button)
 end
 
 function Pin:OnMouseLeave()
+    if self.lit then self.lit = nil; lightAreas(nil) end
     if list and list.owner == self then return end
     Q.LeavePin(self)
     if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
