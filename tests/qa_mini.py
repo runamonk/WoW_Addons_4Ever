@@ -17,6 +17,11 @@ local function object()
  t.SetAllPoints=noop;t.SetTexture=noop;t.SetVertexColor=noop;t.SetDesaturated=noop;t.SetMouseClickEnabled=noop;t.SetMouseMotionEnabled=noop
  t.RegisterEvent=noop;t.UnregisterEvent=noop
  t.GetFrameLevel=function() return 1 end;t.SetFrameLevel=noop;t.SetFrameStrata=noop;t.SetRotation=noop
+ t.SetShown=function(self,v)self.visible=not not v end;t.ClearAllPoints=noop
+ -- The waypoint pulse: an animation group that does nothing here.
+ t.CreateAnimationGroup=function() local g={SetLooping=noop,Play=noop,Stop=noop}
+  g.CreateAnimation=function() return {SetScaleFrom=noop,SetScaleTo=noop,SetDuration=noop,SetFromAlpha=noop,SetToAlpha=noop} end
+  return g end
  return t
 end
 local layer

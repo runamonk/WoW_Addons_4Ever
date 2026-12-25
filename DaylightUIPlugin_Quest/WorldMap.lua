@@ -947,26 +947,45 @@ local WAYPOINT_PIN = "WaypointLocationPinTemplate"
 local FOOT = { flag = { 0.19, 0.42 }, pin = { 0, 0.44 } }
 local WAYPOINT_STYLES = { diamond = true, dot = true, bullseye = true, star = true, flag = true, pin = true, crosshair = true }
 
+-- The waypoint pin's picture, color and foot offset, for both maps.
+function Q.WaypointLook()
+    local db = Q.module.db
+    local style = WAYPOINT_STYLES[db.waypointStyle] and db.waypointStyle or "diamond"
+    local r, g, b
+    if db.waypointAccent then
+        r, g, b = DaylightUI.Style.Accent()
+    else
+        local c = db.waypointColor or {}
+        r, g, b = c[1] or c.r or 1, c[2] or c.g or 0.84, c[3] or c.b or 0.2
+    end
+    return media .. "waypoint-" .. style .. ".png", r, g, b, FOOT[style] or { 0, 0 }
+end
+
+-- The pulse: a ring that grows from the pin and fades, over and over.
+function Q.AddPulse(parent)
+    local ring = parent:CreateTexture(nil, "OVERLAY", nil, 6)
+    ring:SetTexture(media .. "selected.png")
+    ring:SetPoint("CENTER")
+    local anim = ring:CreateAnimationGroup()
+    anim:SetLooping("REPEAT")
+    local grow = anim:CreateAnimation("Scale")
+    grow:SetScaleFrom(0.6, 0.6)
+    grow:SetScaleTo(1.8, 1.8)
+    grow:SetDuration(1.4)
+    local fade = anim:CreateAnimation("Alpha")
+    fade:SetFromAlpha(0.9)
+    fade:SetToAlpha(0)
+    fade:SetDuration(1.4)
+    return ring, anim
+end
+
 local function restyleWaypoint(pin)
     local icon = pin.Icon
     if not icon then return end
     local db = Q.module.db
     if not pin.daylight then
         pin.daylight = pin:CreateTexture(nil, "OVERLAY", nil, 7)
-        pin.daylightPulse = pin:CreateTexture(nil, "OVERLAY", nil, 6)
-        pin.daylightPulse:SetTexture(media .. "selected.png")
-        pin.daylightPulse:SetPoint("CENTER")
-        local anim = pin.daylightPulse:CreateAnimationGroup()
-        anim:SetLooping("REPEAT")
-        local grow = anim:CreateAnimation("Scale")
-        grow:SetScaleFrom(0.6, 0.6)
-        grow:SetScaleTo(1.8, 1.8)
-        grow:SetDuration(1.4)
-        local fade = anim:CreateAnimation("Alpha")
-        fade:SetFromAlpha(0.9)
-        fade:SetToAlpha(0)
-        fade:SetDuration(1.4)
-        pin.daylightAnim = anim
+        pin.daylightPulse, pin.daylightAnim = Q.AddPulse(pin)
         hooksecurefunc(icon, "SetAtlas", function() restyleWaypoint(pin) end)
         pin:HookScript("OnEnter", function(self) self.daylightOver = true; restyleWaypoint(self) end)
         pin:HookScript("OnLeave", function(self) self.daylightOver = nil; restyleWaypoint(self) end)
@@ -981,17 +1000,9 @@ local function restyleWaypoint(pin)
     pin.daylightPulse:SetShown(pulse)
     if pulse then pin.daylightAnim:Play() else pin.daylightAnim:Stop() end
     if not on then return end
-    local style = WAYPOINT_STYLES[db.waypointStyle] and db.waypointStyle or "diamond"
     local size = db.waypointSize * (pin.daylightOver and 1.2 or 1)
-    local r, g, b
-    if db.waypointAccent then
-        r, g, b = DaylightUI.Style.Accent()
-    else
-        local c = db.waypointColor or {}
-        r, g, b = c[1] or c.r or 1, c[2] or c.g or 0.84, c[3] or c.b or 0.2
-    end
-    local foot = FOOT[style] or { 0, 0 }
-    pin.daylight:SetTexture(media .. "waypoint-" .. style .. ".png")
+    local file, r, g, b, foot = Q.WaypointLook()
+    pin.daylight:SetTexture(file)
     pin.daylight:SetVertexColor(r, g, b)
     pin.daylight:SetAlpha(followed and 1 or 0.6)
     pin.daylight:SetSize(size, size)

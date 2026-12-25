@@ -47,7 +47,7 @@ local defaults = {
     trackMail = false, trackAuction = false, trackClass = true, trackActive = true,
     hideStock = true, arrow = true, arrowStyle = "faceted", arrowSize = 22, mapArrowSize = 22,
     arrowAccent = false, arrowAlpha = 1, arrowColor = { 1, 0.84, 0.2 },
-    waypointPin = true, waypointStyle = "diamond", waypointSize = 24, waypointAccent = false,
+    waypointPin = true, waypointStyle = "diamond", waypointSize = 24, waypointMiniSize = 18, waypointAccent = false,
     waypointColor = { 1, 0.84, 0.2 }, waypointPulse = true,
 }
 for _, p in ipairs(Q.professions) do defaults["track_" .. p.key] = false end
@@ -104,13 +104,16 @@ DaylightUI:RegisterModule("QuestAssistant", {
             } },
             { label = "Waypoint pin", switch = "waypointPin", items = {
                 { type = "toggle", key = "waypointPin", label = "Daylight waypoint pin",
-                  desc = "The game's map pin (a waypoint from a marker, a map link or a Ctrl-click) in this look. It still shares on Shift-click and goes on Ctrl-click." },
+                  desc = "The game's map pin (a waypoint from a marker, a map link or a Ctrl-click) in this look, on the world map and the minimap. On the world map it still shares on Shift-click and goes on Ctrl-click." },
                 { type = "dropdown", key = "waypointStyle", label = "Pin style",
                   values = { diamond = "Diamond", dot = "Dot", bullseye = "Bullseye", star = "Star", flag = "Flag", pin = "Pin", crosshair = "Crosshair" },
                   order = { "diamond", "dot", "bullseye", "star", "flag", "pin", "crosshair" },
                   desc = "Flag and pin stand on the spot; the others sit over it.",
                   disabled = function(get) return not get("waypointPin") end },
-                { type = "slider", key = "waypointSize", label = "Pin size", min = 12, max = 48, step = 1, unit = "px",
+                { type = "slider", key = "waypointSize", label = "World map pin size", min = 12, max = 48, step = 1, unit = "px",
+                  disabled = function(get) return not get("waypointPin") end },
+                { type = "slider", key = "waypointMiniSize", label = "Minimap pin size", min = 10, max = 40, step = 1, unit = "px",
+                  desc = "Off the minimap's edge it waits on the rim, pointing the way.",
                   disabled = function(get) return not get("waypointPin") end },
                 { type = "toggle", key = "waypointAccent", label = "Use the accent color",
                   desc = "Follows Daylight's accent, and changes with your theme.",

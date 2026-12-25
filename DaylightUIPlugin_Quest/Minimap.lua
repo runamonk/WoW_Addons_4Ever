@@ -174,11 +174,87 @@ local function paintArrow()
     turnArrow()
 end
 
+-- The map waypoint on the minimap, in the waypoint pin's look and pulse. Off
+-- the minimap's edge it waits on the rim, pointing the way, a little dimmer.
+-- With no waypoint it goes see-through rather than hidden, since a hidden
+-- frame's OnUpdate stops and it would never come back.
+local wp, wpMap, wpYardsX, wpYardsY
+
+local function placeWaypoint()
+    local map = C_Map.GetBestMapForUnit("player")
+    local spot = number(map) and C_Map.HasUserWaypoint and C_Map.HasUserWaypoint()
+        and C_Map.GetUserWaypointPositionForMap and C_Map.GetUserWaypointPositionForMap(map)
+    local pos = spot and C_Map.GetPlayerMapPosition(map, "player")
+    local r = viewRadius()
+    if not (pos and number(spot.x) and number(spot.y) and number(pos.x) and number(pos.y) and number(r) and r > 0) then
+        return wp:SetAlpha(0)
+    end
+    if map ~= wpMap then wpMap, wpYardsX, wpYardsY = map, dimensions(map) end
+    if not number(wpYardsX) or not number(wpYardsY) then return wp:SetAlpha(0) end
+    local turning = GetCVarBool and GetCVarBool("rotateMinimap")
+    local facing = turning and GetPlayerFacing() or 0
+    if not number(facing) then return wp:SetAlpha(0) end
+    local east, north = (spot.x - pos.x) * wpYardsX / r, (pos.y - spot.y) * wpYardsY / r
+    local c, s = math.cos(facing), math.sin(facing)
+    local x, y = east * c + north * s, north * c - east * s
+    local w, h = Minimap:GetWidth(), Minimap:GetHeight()
+    local size = Q.module.db.waypointMiniSize
+    if w <= size or h <= size then return wp:SetAlpha(0) end
+    local edgeX, edgeY = 1 - size / w, 1 - size / h
+    local round = turning or not GetMinimapShape or GetMinimapShape() ~= "SQUARE"
+    local k = round and math.sqrt((x / edgeX) ^ 2 + (y / edgeY) ^ 2) or math.max(math.abs(x) / edgeX, math.abs(y) / edgeY)
+    if k > 1 then x, y = x / k, y / k end
+    wp:ClearAllPoints()
+    wp:SetPoint("CENTER", Minimap, "CENTER", x * w / 2, y * h / 2)
+    wp:SetAlpha((k > 1 and 0.75 or 1) * wp.followAlpha)
+end
+
+local function paintWaypoint()
+    local db = Q.module.db
+    if not db.waypointPin then
+        if wp then wp:Hide(); wp:SetScript("OnUpdate", nil); wp.anim:Stop() end
+        return
+    end
+    if not wp then
+        wp = CreateFrame("Frame", nil, Minimap)
+        wp.tex = wp:CreateTexture(nil, "OVERLAY", nil, 7)
+        wp.ring, wp.anim = Q.AddPulse(wp)
+    end
+    -- Over our markers, under the player arrow.
+    wp:SetFrameLevel(layer:GetFrameLevel() + 20)
+    local size = db.waypointMiniSize
+    local file, r, g, b, foot = Q.WaypointLook()
+    local st = C_SuperTrack
+    local followed = st and st.IsSuperTrackingUserWaypoint and st.IsSuperTrackingUserWaypoint()
+    wp:SetSize(size, size)
+    wp.tex:SetTexture(file)
+    wp.tex:SetVertexColor(r, g, b)
+    wp.tex:SetSize(size, size)
+    wp.tex:ClearAllPoints()
+    wp.tex:SetPoint("CENTER", wp, "CENTER", foot[1] * size, foot[2] * size)
+    wp.ring:SetSize(size * 1.4, size * 1.4)
+    wp.ring:SetVertexColor(r, g, b)
+    wp.followAlpha = followed and 1 or 0.6
+    local pulse = followed and db.waypointPulse
+    wp.ring:SetShown(pulse)
+    if pulse then wp.anim:Play() else wp.anim:Stop() end
+    local elapsed = 0
+    wp:SetScript("OnUpdate", function(_, dt)
+        elapsed = elapsed + dt
+        if elapsed < 0.05 then return end
+        elapsed = 0
+        placeWaypoint()
+    end)
+    wp:Show()
+    placeWaypoint()
+end
+
 function Q.RefreshMinimap()
     if not layer then return end
     zone = nil
     layer:SetShown(Q.module.db.minimap)
     paintArrow()
+    paintWaypoint()
     stock()
 end
 
