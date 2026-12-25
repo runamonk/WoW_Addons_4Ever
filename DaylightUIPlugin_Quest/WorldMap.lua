@@ -563,6 +563,9 @@ end
 -- when the option is off.
 local PLAYER = "DaylightQuestAssistantPlayerTemplate"
 local Player = {}
+-- It takes no clicks, so the canvas needn't change protected pass-through in
+-- combat (the game blocked that, as for our quest pins).
+function Player:CheckMouseButtonPassthrough() end
 
 -- The player arrow's picture, color and opacity, for both maps: the chosen
 -- style, and the accent or the picked color.
