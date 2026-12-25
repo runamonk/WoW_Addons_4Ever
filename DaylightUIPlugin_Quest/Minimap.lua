@@ -223,7 +223,8 @@ local function paintWaypoint()
     -- Over our markers, under the player arrow.
     wp:SetFrameLevel(layer:GetFrameLevel() + 20)
     local size = db.waypointMiniSize
-    local file, r, g, b, foot = Q.WaypointLook()
+    local file, r, g, b, foot, bobs = Q.WaypointLook()
+    Q.Bob(wp.tex, bobs, size)
     local st = C_SuperTrack
     local followed = st and st.IsSuperTrackingUserWaypoint and st.IsSuperTrackingUserWaypoint()
     wp:SetSize(size, size)

@@ -907,8 +907,28 @@ end
 local WAYPOINT_PIN = "WaypointLocationPinTemplate"
 -- Flag and pin stand on the spot with their foot: shift up (and right) by this
 -- much of the size.
-local FOOT = { flag = { 0.19, 0.42 }, pin = { 0, 0.44 } }
-local WAYPOINT_STYLES = { diamond = true, dot = true, bullseye = true, star = true, flag = true, pin = true, crosshair = true }
+local FOOT = { flag = { 0.19, 0.42 }, pin = { 0, 0.44 }, arrow = { 0, 0.45 } }
+local WAYPOINT_STYLES = { diamond = true, dot = true, bullseye = true, star = true, flag = true, pin = true, crosshair = true, arrow = true }
+
+-- The arrow style bobs a little above its spot. Restarted only when its
+-- height changes, so a refresh doesn't make it stutter.
+function Q.Bob(tex, on, size)
+    if not tex.bob then
+        tex.bob = tex:CreateAnimationGroup()
+        tex.bob:SetLooping("BOUNCE")
+        tex.bob.move = tex.bob:CreateAnimation("Translation")
+        tex.bob.move:SetDuration(0.6)
+        tex.bob.move:SetSmoothing("IN_OUT")
+    end
+    local dy = on and math.floor(size * 0.15 + 0.5) or nil
+    if dy == tex.bob.dy then return end
+    tex.bob.dy = dy
+    tex.bob:Stop()
+    if dy then
+        tex.bob.move:SetOffset(0, dy)
+        tex.bob:Play()
+    end
+end
 
 -- The waypoint pin's picture, color and foot offset, for both maps.
 function Q.WaypointLook()
@@ -921,7 +941,7 @@ function Q.WaypointLook()
         local c = db.waypointColor or {}
         r, g, b = c[1] or c.r or 1, c[2] or c.g or 0.84, c[3] or c.b or 0.2
     end
-    return media .. "waypoint-" .. style .. ".png", r, g, b, FOOT[style] or { 0, 0 }
+    return media .. "waypoint-" .. style .. ".png", r, g, b, FOOT[style] or { 0, 0 }, style == "arrow"
 end
 
 -- The pulse: a ring that grows from the pin and fades, over and over.
@@ -964,7 +984,8 @@ local function restyleWaypoint(pin)
     if pulse then pin.daylightAnim:Play() else pin.daylightAnim:Stop() end
     if not on then return end
     local size = db.waypointSize * (pin.daylightOver and 1.2 or 1)
-    local file, r, g, b, foot = Q.WaypointLook()
+    local file, r, g, b, foot, bobs = Q.WaypointLook()
+    Q.Bob(pin.daylight, bobs, db.waypointSize)
     pin.daylight:SetTexture(file)
     pin.daylight:SetVertexColor(r, g, b)
     pin.daylight:SetAlpha(followed and 1 or 0.6)

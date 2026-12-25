@@ -340,6 +340,12 @@ m=shape(); circle(m,64,64,42); circle(m,64,64,31,0)
 for a,b,c,d in [(58,4,70,40),(58,88,70,124),(4,58,40,70),(88,58,124,70)]: poly(m,[(a,b),(c,b),(c,d),(a,d)])
 circle(m,64,64,8)
 save('waypoint-crosshair',m,'#ffffff')
+# Arrow: the faceted player arrow turned to point down at the spot, its tip
+# the foot; a cut line parts the point from the back piece.
+head=shape(); poly(head,[(64,122),(110,36),(64,62),(18,36)])
+back=shape(); poly(back,[(64,80),(100,6),(64,26),(28,6)])
+m=ImageChops.lighter(ImageChops.subtract(back,expand(head,2.5)),head)
+save('waypoint-arrow',m,'#ffffff',ImageChops.lighter(head,back))
 # A soft patch for a quest's own area where the game has none: white, fading
 # out from the middle, no ink edge. Many overlap into one area.
 glow=Image.new('RGBA',(128,128),(255,255,255,0))

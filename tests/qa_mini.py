@@ -20,7 +20,7 @@ local function object()
  t.SetShown=function(self,v)self.visible=not not v end;t.ClearAllPoints=noop
  -- The waypoint pulse: an animation group that does nothing here.
  t.CreateAnimationGroup=function() local g={SetLooping=noop,Play=noop,Stop=noop}
-  g.CreateAnimation=function() return {SetScaleFrom=noop,SetScaleTo=noop,SetDuration=noop,SetFromAlpha=noop,SetToAlpha=noop} end
+  g.CreateAnimation=function() return {SetScaleFrom=noop,SetScaleTo=noop,SetDuration=noop,SetFromAlpha=noop,SetToAlpha=noop,SetSmoothing=noop,SetOffset=noop} end
   return g end
  return t
 end
