@@ -61,7 +61,7 @@ DaylightUI:RegisterModule("QuestAssistant", {
           groups = {
             { label = "World map", switch = "on", items = {
                 { type = "toggle", key = "on", label = "Show world map markers",
-                  desc = "Everything this plugin draws on the world map: quests, services, rares and zone badges, and the game's own quest pins in this look. The minimap has its own switch." },
+                  desc = "Everything this plugin draws on the world map: quests, services, rares and zone badges, standing in for the game's own quest pins. The minimap has its own switch." },
                 { type = "slider", key = "size", label = "World map marker size", min = 14, max = 32, step = 1, unit = "px",
                   desc = "The size of every marker this plugin puts on the world map.",
                   disabled = function(get) return not get("on") end },

@@ -877,65 +877,26 @@ local function watchZoom()
     end)
 end
 
--- The game's own quest pins (QuestPinTemplate, shown with "Quest objectives on
--- the map"), in our look: its ring, pressed, highlight and icon go see-through
--- and our art sits on top, three dots while in progress, the turn-in mark when
--- done. The pin stays the game's: tooltip, click and tracker link. Read from
--- its icon, so a recycled pin repaints when the game sets a new one; icons we
--- don't know (numbered ones) keep the game's look. Off with our world map markers.
+-- The game's own quest pins (QuestPinTemplate), when its quest POIs are on:
+-- hidden where ours stand in, a quest under way (our quest area marker) and a
+-- turn-in while ours show. Read from its icon, so a recycled pin is looked at
+-- again when the game sets a new one. Shown again only if it was us that hid it,
+-- in the game's own look; icons we don't know (numbered ones) are left alone.
 local QUEST_PIN = "QuestPinTemplate"
-
-local function questPinArt(atlas)
-    if type(atlas) ~= "string" then return nil end
-    if atlas:find("In%-Progress") then return "progress" end
-    if atlas:find("Complete") or atlas:find("[Tt]urn[Ii]n") then return "turnin" end
-end
 
 local function restyle(pin)
     local icon = pin.Display and pin.Display.Icon
     if not icon then return end
-    if not pin.daylight then
-        pin.daylight = pin:CreateTexture(nil, "OVERLAY", nil, 7)
-        pin.daylight:SetPoint("CENTER")
+    if not pin.daylightHooked then
+        pin.daylightHooked = true
         hooksecurefunc(icon, "SetAtlas", function() restyle(pin) end)
-        -- A little bigger under the mouse, like our own pins.
-        pin:HookScript("OnEnter", function(self) self.daylightOver = true; restyle(self) end)
-        pin:HookScript("OnLeave", function(self) self.daylightOver = nil; restyle(self) end)
     end
-    local file = Q.module.db.on and questPinArt(icon:GetAtlas()) or nil
-    -- A turn-in is ours already (with the NPC and a waypoint click), from our
-    -- data or this pin's own spot, so the game's is hidden while ours show.
-    -- So is a quest under way: our quest area marker stands at its spot.
-    -- Shown again only if it was us that hid it.
-    local hide = file == "turnin" and Q.module.db.turnins or file == "progress"
+    local atlas, db = icon:GetAtlas(), Q.module.db
+    local done = type(atlas) == "string" and (atlas:find("Complete") or atlas:find("[Tt]urn[Ii]n"))
+    local going = type(atlas) == "string" and atlas:find("In%-Progress")
+    local hide = db.on and (going or done and db.turnins)
     if hide then pin.daylightHidden = true; pin:Hide()
     elseif pin.daylightHidden then pin.daylightHidden = nil; pin:Show() end
-    -- By name: a pin without one of these would end an ipairs list early.
-    for _, key in ipairs({ "NormalTexture", "PushedTexture", "HighlightTexture", "Display" }) do
-        if pin[key] then pin[key]:SetAlpha(file and 0 or 1) end
-    end
-    pin.daylight:SetShown(file ~= nil)
-    -- The quest the game follows (a click on its pin): our accent ring, as the
-    -- game's own selected look is see-through with the rest.
-    local st = C_SuperTrack
-    local selected = file ~= nil and pin.questID ~= nil and st and st.GetSuperTrackedQuestID
-        and st.GetSuperTrackedQuestID() == pin.questID
-        and not (st.IsSuperTrackingUserWaypoint and st.IsSuperTrackingUserWaypoint())
-    if selected and not pin.daylightRing then
-        pin.daylightRing = pin:CreateTexture(nil, "OVERLAY", nil, 6)
-        pin.daylightRing:SetPoint("CENTER")
-        pin.daylightRing:SetTexture(media .. "selected.png")
-    end
-    if pin.daylightRing then pin.daylightRing:SetShown(selected) end
-    if not file then return end
-    local size = pin:GetWidth() * (pin.daylightOver and 1.2 or 1)
-    pin.daylight:SetTexture(media .. file .. ".png")
-    pin.daylight:SetVertexColor(unpack(art.turnin.tint))
-    pin.daylight:SetSize(size, size)
-    if selected then
-        pin.daylightRing:SetSize(size * 1.5, size * 1.5)
-        pin.daylightRing:SetVertexColor(DaylightUI.Style.Accent())
-    end
 end
 
 -- The game's map pin (WaypointLocationPinTemplate: an Icon, Tracked or
