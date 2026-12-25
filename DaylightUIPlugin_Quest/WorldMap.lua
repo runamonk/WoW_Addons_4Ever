@@ -292,7 +292,50 @@ end
 -- A quest area under the mouse shades its quests' areas, as the game's pins do,
 -- through Daylight's journal (its own blob, so the map isn't tainted). nil puts
 -- back what the journal shows: its open quest's area, or none.
+-- Our own area for those quests: a soft patch in the accent at each of their
+-- mob and item spots (QuestLog.lua), merging where they overlap. On the map's
+-- canvas, at the game's quest area level, so it zooms with the map. Made with
+-- no parent and moved onto the canvas, which works in a fight too.
+local spotFrame, spotTex = nil, {}
+local SPOT_MAX = 300
+local function drawSpots(point)
+    for _, t in ipairs(spotTex) do t:Hide() end
+    local child = point and WorldMapFrame.ScrollContainer and WorldMapFrame.ScrollContainer.Child
+    if not child then return end
+    if not spotFrame then
+        spotFrame = CreateFrame("Frame")
+        spotFrame:SetParent(child)
+        spotFrame:SetAllPoints(child)
+        spotFrame:EnableMouse(false)
+    end
+    local levels = WorldMapFrame.pinFrameLevelsManager
+    local def = levels and levels.definitions and levels.definitions.PIN_FRAME_LEVEL_QUEST_BLOB
+    spotFrame:SetFrameLevel(def and def.startLevel or 2007)
+    local w, h = child:GetWidth(), child:GetHeight()
+    local size = w * 0.05
+    local r, g, b = DaylightUI.Style.Accent()
+    local n = 0
+    for _, line in ipairs(point.lines) do
+        for _, p in ipairs(line.id and Q.areaSpots and Q.areaSpots[line.id] or {}) do
+            if n >= SPOT_MAX then break end
+            n = n + 1
+            local t = spotTex[n]
+            if not t then
+                t = spotFrame:CreateTexture(nil, "ARTWORK")
+                t:SetTexture(media .. "areaglow.png")
+                spotTex[n] = t
+            end
+            t:SetVertexColor(r, g, b, 0.45)
+            t:SetSize(size, size)
+            t:ClearAllPoints()
+            t:SetPoint("CENTER", spotFrame, "TOPLEFT", p[1] * w, -p[2] * h)
+            t:Show()
+        end
+    end
+end
+
 local function lightAreas(point)
+    drawSpots(point)
     local mod = DaylightUI:GetModule("Quests")
     local journal = mod and mod.enabled and mod.ns and mod.ns.Journal
     if not (journal and journal.Light) then return end

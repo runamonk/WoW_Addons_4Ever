@@ -317,6 +317,14 @@ inner=shape(); dot(inner,64,78,18)
 m=ImageChops.subtract(m,inner)
 poly(m,small([(64,6),(84,36),(44,36)]))
 save('player-pointer',m,'#ffffff')
+# A soft patch for a quest's own area where the game has none: white, fading
+# out from the middle, no ink edge. Many overlap into one area.
+glow=Image.new('RGBA',(128,128),(255,255,255,0))
+for x in range(128):
+    for y in range(128):
+        d=((x-63.5)**2+(y-63.5)**2)**.5/64
+        glow.putpixel((x,y),(255,255,255,int(255*min(1,max(0,1-d)*1.8)**1.2)))
+glow.save(dest/'areaglow.png')
 preview=Image.new('RGB',(128*len(icons),210),'#cfa15d')
 ImageDraw.Draw(preview).rectangle((0,158,128*len(icons),210),fill='#485c96')
 for n,icon in enumerate(icons):

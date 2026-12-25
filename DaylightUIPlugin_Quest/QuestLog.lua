@@ -184,6 +184,7 @@ function Q.Collect(map, settings, world, add)
     -- Our marker at the game's spot for each quest under way, like its own pins
     -- (hidden, WorldMap.lua) but grouped when they overlap and with the level.
     local areas = world and poi
+    if world then Q.areaSpots = {} end
     local count, missing = 0, 0
     for id, title in pairs(active) do
         count = count + 1
@@ -207,7 +208,21 @@ function Q.Collect(map, settings, world, add)
         end
         if showObjectives and quest then objectives(id, put) end
         local pin = native[id]
-        if areas and pin and not ready then add("area", pin.x, pin.y, id, title, nil, nil) end
+        if areas and pin and not ready then
+            add("area", pin.x, pin.y, id, title, nil, nil)
+            -- Where its mobs and items are, for the area drawn on hover (WorldMap.lua).
+            if quest then
+                local spots, seen = {}, {}
+                objectives(id, function(_, zone, x, y)
+                    local key = zone == map and math.floor(x * 100) + math.floor(y * 100) * 101
+                    if key and not seen[key] then
+                        seen[key] = true
+                        spots[#spots + 1] = { x, y }
+                    end
+                end)
+                Q.areaSpots[id] = spots
+            end
+        end
         if not placed and pin and (ready and settings.turnins or showObjectives and not areas) then
             put(ready and "turnin" or "event", map, pin.x, pin.y, "Quest map location")
         end
