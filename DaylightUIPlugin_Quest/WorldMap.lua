@@ -1020,12 +1020,29 @@ local function restyleQuestPins()
     for pin in WorldMapFrame:EnumeratePinsByTemplate(WAYPOINT_PIN) do restyleWaypoint(pin) end
 end
 
+-- The game's quest POIs (its pins, areas and the minimap waypoint arrow) off
+-- while ours show and the option is on. What was turned off here is remembered
+-- and turned back on when either goes off. Not changed in a fight.
+local function gamePOI()
+    local db = Q.module.db
+    if InCombatLockdown() or not (GetCVar and SetCVar) then return end
+    local hide = db.on and db.hideGamePOI
+    if hide and GetCVar("questPOI") ~= "0" then
+        SetCVar("questPOI", "0")
+        db.poiOff = true
+    elseif not hide and db.poiOff then
+        SetCVar("questPOI", "1")
+        db.poiOff = nil
+    end
+end
+
 local queued = false
 function Q.Refresh()
     if queued then return end
     queued = true
     C_Timer.After(0.1, function()
         queued = false
+        gamePOI()
         if provider and WorldMapFrame:IsShown() then provider:RefreshAllData() end
         restyleQuestPins()
         Q.RefreshMinimap()

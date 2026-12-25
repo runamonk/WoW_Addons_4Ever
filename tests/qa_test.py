@@ -29,6 +29,7 @@ C_QuestLog={
 }
 local function noop() end
 function CreateFrame() return {RegisterEvent=noop,SetScript=function(_,_,f) event=f end} end
+function InCombatLockdown() return false end
 -- The game's post-hook: the original runs, then the hook with the same arguments.
 function hooksecurefunc(t,k,f)
  if type(t)=="string" then t,k,f=_G,t,k end

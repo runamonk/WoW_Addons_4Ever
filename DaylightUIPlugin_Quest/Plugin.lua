@@ -41,7 +41,7 @@ local function enable(mod)
 end
 
 local defaults = {
-    on = true, size = 20, objectives = true, focusOnly = true, hotspots = 2, turnins = true, incomplete = false,
+    on = true, hideGamePOI = true, size = 20, objectives = true, focusOnly = true, hotspots = 2, turnins = true, incomplete = false,
     available = true, low = false, repeatable = true,
     minimap = true, miniSize = 16, hover = true, continents = true, rares = true, named = true, hideCovered = true,
     trackMail = false, trackAuction = false, trackClass = true, trackActive = true,
@@ -64,6 +64,9 @@ DaylightUI:RegisterModule("QuestAssistant", {
                   desc = "Everything this plugin draws on the world map: quests, services, rares and zone badges, and the game's own quest pins in this look. The minimap has its own switch." },
                 { type = "slider", key = "size", label = "World map marker size", min = 14, max = 32, step = 1, unit = "px",
                   desc = "The size of every marker this plugin puts on the world map.",
+                  disabled = function(get) return not get("on") end },
+                { type = "toggle", key = "hideGamePOI", label = "Hide the game's quest pins and areas",
+                  desc = "Turns off the game's Show Quest POIs & Blobs, its waypoint arrow on the minimap included; our quest areas take over. Switched back on when this or the world map markers are off.",
                   disabled = function(get) return not get("on") end },
                 { type = "toggle", key = "continents", label = "Count tracked quests on continent maps",
                   desc = "One badge per zone, gold for ready turn-ins. Hover to list quests, then click a title for details.",
