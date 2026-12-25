@@ -384,8 +384,10 @@ local function drawSpots(point)
     local map = WorldMapFrame:GetMapID()
     for _, line in ipairs(point.lines) do
         local spots = line.id and Q.areaSpots and Q.areaSpots[line.id]
-        -- The game's blue area is enough where it has one.
-        if spots and spots.pin and map and gameArea(child, map, line.id, spots.pin) then spots = nil end
+        -- The game's blue area is enough where it has one, and it draws it (its
+        -- quest POIs on); with them off ours stand in for every quest.
+        local gameOn = not (GetCVarBool and GetCVarBool("questPOI") == false)
+        if spots and spots.pin and map and gameOn and gameArea(child, map, line.id, spots.pin) then spots = nil end
         for _, p in ipairs(spots or {}) do
             if n >= SPOT_MAX then break end
             n = n + 1

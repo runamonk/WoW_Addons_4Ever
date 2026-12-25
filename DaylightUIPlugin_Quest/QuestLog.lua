@@ -180,10 +180,14 @@ function Q.Collect(map, settings, world, add)
     end
     -- The game shades kill and loot areas itself while "Quest objectives on the map" is on.
     local poi = not (GetCVarBool and GetCVarBool("questPOI") == false)
-    local covered = settings.hideCovered and poi
     -- Our marker at the game's spot for each quest under way, like its own pins
     -- (hidden, WorldMap.lua) but grouped when they overlap and with the level.
-    local areas = world and poi
+    -- Also with the game's quest POIs off (they take its waypoint arrow on the
+    -- minimap with them), so ours do the whole job then.
+    local areas = world
+    -- Kill and loot markers are covered by the game's areas, or on the world
+    -- map by ours.
+    local covered = settings.hideCovered and (poi or areas)
     if world then Q.areaSpots = {} end
     local count, missing = 0, 0
     for id, title in pairs(active) do
