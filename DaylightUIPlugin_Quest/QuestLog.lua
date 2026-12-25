@@ -62,7 +62,8 @@ function Q.SetWaypoint(point, map)
     C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(map, point.x, point.y))
     st.SetSuperTrackedUserWaypoint(true)
     print(("Quest Assistant: waypoint set to %s (%.1f, %.1f)."):format(point.lines[1].title, point.x * 100, point.y * 100))
-    if not hinted and DaylightUI:Get("Quests", "nav.arrow") ~= true then
+    -- Our own waypoint pin shows the way already; the hint is for without it.
+    if not hinted and not Q.module.db.waypointPin and DaylightUI:Get("Quests", "nav.arrow") ~= true then
         hinted = true
         print("Quest Assistant: turn on Quest Tracker > Navigation > Arrow to the nearest objective in DaylightUI to see the arrow.")
     end

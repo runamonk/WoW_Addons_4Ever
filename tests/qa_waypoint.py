@@ -26,6 +26,10 @@ local function shown()
 end
 -- Focus 33, then click a rare (no quest): 33's objectives stay.
 tracked=33;assert(shown()[33]=="item")
+-- Our waypoint pin on: no hint about DaylightUI's arrow.
+Q.module.db.waypointPin=true
+Q.SetWaypoint({x=.4,y=.6,lines={{title="Hogger"}}},1429);assert(#printed==1);printed={}
+Q.module.db.waypointPin=false
 Q.SetWaypoint({x=.4,y=.6,lines={{title="Hogger"}}},1429)
 assert(wp.uiMapID==1429 and wp.position.x==.4 and tracked==0)
 assert(shown()[33]=="item" and not shown()[7])
