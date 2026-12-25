@@ -248,6 +248,8 @@ local function showList(pin, point, parent)
         if list.point and list.point.glow and list.point.glow ~= point.glow then list.point.glow:Hide() end
         if list:GetParent() ~= parent then
             list:SetParent(parent)
+            -- A new parent takes its strata, under the flight badges; back on top.
+            list:SetFrameStrata("TOOLTIP")
             DaylightUI.Style.LevelShell(list)
         end
     end
