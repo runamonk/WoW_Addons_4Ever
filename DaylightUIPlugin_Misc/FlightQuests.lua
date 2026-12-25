@@ -348,9 +348,20 @@ end
 
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("TAXIMAP_OPENED")
-ev:SetScript("OnEvent", function()
+-- The quest log changing while the map is open (a quest abandoned, accepted,
+-- finished or handed in) redraws it too, so nothing is left behind.
+for _, e in ipairs({ "QUEST_LOG_UPDATE", "QUEST_REMOVED", "QUEST_ACCEPTED", "QUEST_TURNED_IN" }) do
+    ev:RegisterEvent(e)
+end
+local pending = false
+ev:SetScript("OnEvent", function(_, event)
+    if event ~= "TAXIMAP_OPENED" and not (TaxiFrame and TaxiFrame:IsShown()) then return end
+    -- Once a frame at most: one change fires several of these.
+    if pending then return end
+    pending = true
     -- Next frame: the game (and Daylight's skin) place the buttons first.
     C_Timer.After(0, function()
+        pending = false
         local ok, err = pcall(draw)
         if not ok then geterrorhandler()(err) end
     end)
