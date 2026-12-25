@@ -212,7 +212,8 @@ function Q.Collect(map, settings, world, add)
             add("area", pin.x, pin.y, id, title, nil, nil)
             -- Where its mobs and items are, for the area drawn on hover (WorldMap.lua).
             if quest then
-                local spots, seen = {}, {}
+                -- The game's spot too: whether it has its own area there is asked at it.
+                local spots, seen = { pin = pin }, {}
                 objectives(id, function(_, zone, x, y)
                     local key = zone == map and math.floor(x * 100) + math.floor(y * 100) * 101
                     if key and not seen[key] then

@@ -335,6 +335,32 @@ local function spotTip(self)
     GameTooltip:Show()
 end
 
+-- Whether the game has its own area for a quest: drawn on a frame of ours with
+-- nothing shown (no fill or outline, cleared at once), then asked which quest
+-- is at the quest's own spot (checked in game: its id, or nil with no area).
+-- Asked once per map and quest.
+local probe, hasArea = nil, {}
+local function gameArea(child, map, id, pin)
+    local key = map .. ":" .. id
+    if hasArea[key] ~= nil then return hasArea[key] end
+    if not probe then
+        local ok, f = pcall(CreateFrame, "QuestPOIFrame")
+        if not ok or not f then return false end
+        probe = f
+        probe:SetParent(child)
+        probe:SetAllPoints(child)
+        probe:EnableMouse(false)
+        pcall(probe.SetFillAlpha, probe, 0)
+        pcall(probe.SetBorderAlpha, probe, 0)
+    end
+    pcall(probe.SetMapID, probe, map)
+    pcall(probe.DrawBlob, probe, id, true)
+    local ok, found = pcall(probe.UpdateMouseOverTooltip, probe, pin.x, pin.y)
+    pcall(probe.DrawNone, probe)
+    hasArea[key] = ok and found == id
+    return hasArea[key]
+end
+
 local function drawSpots(point)
     for _, t in ipairs(spotTex) do t:Hide() end
     drawn = {}
@@ -355,8 +381,12 @@ local function drawSpots(point)
     local size = w * 0.05
     spotFrame.reach = size * 0.4
     local n = 0
+    local map = WorldMapFrame:GetMapID()
     for _, line in ipairs(point.lines) do
-        for _, p in ipairs(line.id and Q.areaSpots and Q.areaSpots[line.id] or {}) do
+        local spots = line.id and Q.areaSpots and Q.areaSpots[line.id]
+        -- The game's blue area is enough where it has one.
+        if spots and spots.pin and map and gameArea(child, map, line.id, spots.pin) then spots = nil end
+        for _, p in ipairs(spots or {}) do
             if n >= SPOT_MAX then break end
             n = n + 1
             local t = spotTex[n]
