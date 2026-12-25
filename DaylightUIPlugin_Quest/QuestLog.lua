@@ -102,14 +102,24 @@ local function readyForTurnIn(id)
     return ready
 end
 
+-- A quest's level: the log's, else the database's. nil when neither knows.
+function Q.QuestLevel(id, info)
+    if not info then
+        local index = log.GetLogIndexForQuestID and log.GetLogIndexForQuestID(id)
+        info = index and log.GetInfo(index)
+    end
+    local level = info and info.level
+    if not level or level <= 0 then level = db.questLevel(id) end
+    if level and level > 0 then return level end
+end
+
 function Q.BadgeLine(id, ready)
     if ready == nil then ready = readyForTurnIn(id) end
     local index = log.GetLogIndexForQuestID and log.GetLogIndexForQuestID(id)
     local info = index and log.GetInfo(index)
     local title = info and info.title or log.GetTitleForQuestID and log.GetTitleForQuestID(id)
     title = title or db.name(id) or ("Quest " .. id)
-    local level = info and info.level
-    if not level or level <= 0 then level = db.questLevel(id) end
+    local level = Q.QuestLevel(id, info)
     if level and level > 0 then title = ("[%d] %s"):format(level, title) end
     return { id = id, title = title, ready = ready }
 end
@@ -159,7 +169,8 @@ function Q.ContinentPoints(continent)
     return points
 end
 
-function Q.Collect(map, settings, add)
+-- world: drawing the world map, where our quest areas stand in for the game's pins.
+function Q.Collect(map, settings, world, add)
     local active = activeQuests()
     local focus = settings.focusOnly and (Q.preview or focusedQuest())
     if focus and not active[focus] and log.IsOnQuest and log.IsOnQuest(focus) then active[focus] = "" end
@@ -168,7 +179,11 @@ function Q.Collect(map, settings, add)
         if pin.questID and pin.x and pin.y then native[pin.questID] = pin end
     end
     -- The game shades kill and loot areas itself while "Quest objectives on the map" is on.
-    local covered = settings.hideCovered and not (GetCVarBool and GetCVarBool("questPOI") == false)
+    local poi = not (GetCVarBool and GetCVarBool("questPOI") == false)
+    local covered = settings.hideCovered and poi
+    -- Our marker at the game's spot for each quest under way, like its own pins
+    -- (hidden, WorldMap.lua) but grouped when they overlap and with the level.
+    local areas = world and poi
     local count, missing = 0, 0
     for id, title in pairs(active) do
         count = count + 1
@@ -192,7 +207,8 @@ function Q.Collect(map, settings, add)
         end
         if showObjectives and quest then objectives(id, put) end
         local pin = native[id]
-        if not placed and pin and (ready and settings.turnins or showObjectives) then
+        if areas and pin and not ready then add("area", pin.x, pin.y, id, title, nil, nil) end
+        if not placed and pin and (ready and settings.turnins or showObjectives and not areas) then
             put(ready and "turnin" or "event", map, pin.x, pin.y, "Quest map location")
         end
     end

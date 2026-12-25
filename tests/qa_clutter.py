@@ -11,7 +11,7 @@ C_SuperTrack={GetSuperTrackedQuestID=function()return focus end,IsSuperTrackingU
 function DaylightUI:GetModule(name) return {enabled=true,ns={Route={quest=1648}}} end
 objs[1648]={{type="item",text="Linen Cloth"}}
 local actual={}
-Q.Collect(map,settings,function(_,x,y)actual[x..":"..y]=true end)
+Q.Collect(map,settings,false,function(_,x,y)actual[x..":"..y]=true end)
 function check(n)
  provider:RefreshAllData()
  print("markers", #pins)
@@ -30,7 +30,7 @@ if settings.hotspots then
  map=1429;focus=0;entries={7,33,62};ready[7]=true;objs[33]={{type="item",text="Tough Wolf Meat"}};objs[62]={{type="event"}}
  native={{questID=62,x=0.5,y=0.5}}
  local function collect()
-  local shown={};Q.Collect(map,settings,function(kind,x,y,id)shown[id]=kind end);return shown
+  local shown={};Q.Collect(map,settings,false,function(kind,x,y,id)shown[id]=kind end);return shown
  end
  local r=collect();assert(r[7]=="turnin" and not r[33] and not r[62])
  focus=33;r=collect();assert(r[7]=="turnin" and r[33]=="item" and not r[62])

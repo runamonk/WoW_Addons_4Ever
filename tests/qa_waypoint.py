@@ -22,7 +22,7 @@ settings.available=false;settings.focusOnly=true
 entries={7,33};objs[7]={{type="monster"}};objs[33]={{type="item"}}
 map=1429
 local function shown()
- local s={};Q.Collect(map,settings,function(k,x,y,id) s[id]=k end);return s
+ local s={};Q.Collect(map,settings,false,function(k,x,y,id) s[id]=k end);return s
 end
 -- Focus 33, then click a rare (no quest): 33's objectives stay.
 tracked=33;assert(shown()[33]=="item")
@@ -55,7 +55,7 @@ pin:OnClick("RightButton");assert(parent)
 pin.point={zone="Westfall",mapID=1436,lines={}};pin:OnClick("LeftButton");assert(setmap==1436)
 
 -- Minimap pin click
-Q.Collect=function(m,s,add) add("monster",.55,.5,7,"Kill") end
+Q.Collect=function(m,s,world,add) add("monster",.55,.5,7,"Kill") end
 Q.RefreshMinimap();settings.minimap=true;layer:SetShown(true);layer:OnUpdate(.1)
 local mp;for f in pairs(Q.visiblePins) do if f.visible and f.OnMouseUp then mp=f end end
 assert(mp)

@@ -7,7 +7,7 @@ entries={7,33};objs[7]={{type="monster"}};objs[33]={{type="item"}}
 local cvar=true
 function GetCVarBool(k) assert(k=="questPOI"); return cvar end
 local function kinds()
- local s={[7]={},[33]={}};Q.Collect(1429,settings,function(k,x,y,id) if s[id] then s[id][k]=(s[id][k] or 0)+1 end end);return s
+ local s={[7]={},[33]={}};Q.Collect(1429,settings,false,function(k,x,y,id) if s[id] then s[id][k]=(s[id][k] or 0)+1 end end);return s
 end
 native={}
 local s=kinds();assert(s[7].monster and s[33].item,"no area: markers stay")

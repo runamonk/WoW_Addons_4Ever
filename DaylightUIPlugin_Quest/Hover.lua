@@ -19,6 +19,7 @@ function Q.Highlight(pin)
     pin.icon:SetAlpha(alpha)
     if pin.count then pin.count:SetAlpha(alpha) end
     if pin.badge then pin.badge:SetAlpha(alpha) end
+    if pin.level then pin.level:SetAlpha(alpha) end
     if pin.leader then pin.leader:SetAlpha(alpha); pin.dot:SetAlpha(alpha) end
     -- The marker whose waypoint is set: an accent ring behind it.
     local selected = not pin.point.zone and Q.IsWaypoint(pin.mapID, pin.point.x, pin.point.y)

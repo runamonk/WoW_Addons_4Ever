@@ -11,6 +11,7 @@ local art = {
     repeatable = { priority = 4, label = "Repeatable", icon = "offer", tint = blue },
     low        = { priority = 3, label = "Low level", icon = "offer", tint = gray },
     incomplete = { priority = 2, label = "Incomplete", icon = "turnin", tint = gray },
+    area       = { priority = 1.5, label = "Quest area", icon = "progress", tint = gold, level = true },
     monster    = { priority = 1, label = "Defeat", icon = "defeat" },
     item       = { priority = 1, label = "Collect", icon = "collect" },
     object     = { priority = 1, label = "Interact", icon = "interact" },
@@ -63,6 +64,35 @@ function Q.PaintPin(self, point, size)
             self.badge:SetSize(size * 0.6, size * 0.6)
             self.badge:ClearAllPoints()
             self.badge:SetPoint("CENTER", self.icon, "BOTTOMRIGHT", -size * 0.22, size * 0.22)
+        end
+    end
+    -- Quest areas: the level (or range) above, in the game's difficulty color.
+    local low, high
+    if style.level then
+        for _, line in ipairs(point.lines) do
+            local level = line.id and Q.QuestLevel(line.id)
+            if level then
+                low, high = math.min(low or level, level), math.max(high or level, level)
+            end
+        end
+    end
+    if low and not self.level then
+        self.level = self:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        self.level:SetPoint("BOTTOM", self.icon, "TOP", 0, -2)
+        local ds = DaylightUI.Style
+        local shadow = ds and ds.TEXT_SHADOW or { 1, -1, 0.6 }
+        self.level:SetShadowOffset(shadow[1], shadow[2])
+        self.level:SetShadowColor(0, 0, 0, shadow[3])
+    end
+    if self.level then
+        self.level:SetShown(low ~= nil)
+        if low then
+            local ds = DaylightUI.Style
+            self.level:SetFont(ds and ds.FONT or "Interface\\AddOns\\DaylightUI\\Media\\fonts\\ExpresswayFree.ttf",
+                math.max(10, math.floor(size * 0.55)), "OUTLINE")
+            self.level:SetText(low == high and low or (low .. "-" .. high))
+            local c = GetQuestDifficultyColor and GetQuestDifficultyColor(low)
+            self.level:SetTextColor(c and c.r or 1, c and c.g or 1, c and c.b or 1)
         end
     end
     Q.Highlight(self)
@@ -314,7 +344,7 @@ end
 -- Count spawns in roughly square areas and keep an actual spawn near each center.
 local function hotspots(map, settings, add)
     local objectives = {}
-    Q.Collect(map, settings, function(kind, x, y, id, title, source, text, index)
+    Q.Collect(map, settings, true, function(kind, x, y, id, title, source, text, index)
         if not index then return add(kind, x, y, id, title, source, text) end
         local key = id .. ":" .. index
         local areas = objectives[key] or {}
@@ -395,7 +425,7 @@ function Q.MapPoints(map, miniX, miniY)
             point.lines[#point.lines + 1] = line
         end
     end
-    if miniX then Q.Collect(map, settings, add) else hotspots(map, settings, add) end
+    if miniX then Q.Collect(map, settings, false, add) else hotspots(map, settings, add) end
     Q.Notable(map, settings, add)
     Q.Services(map, settings, add)
     if miniX then Q.Flights(map, add) end
@@ -724,8 +754,9 @@ local function restyle(pin)
     local file = Q.module.db.on and questPinArt(icon:GetAtlas()) or nil
     -- A turn-in is ours already (with the NPC and a waypoint click), from our
     -- data or this pin's own spot, so the game's is hidden while ours show.
+    -- So is a quest under way: our quest area marker stands at its spot.
     -- Shown again only if it was us that hid it.
-    local hide = file == "turnin" and Q.module.db.turnins
+    local hide = file == "turnin" and Q.module.db.turnins or file == "progress"
     if hide then pin.daylightHidden = true; pin:Hide()
     elseif pin.daylightHidden then pin.daylightHidden = nil; pin:Show() end
     -- By name: a pin without one of these would end an ipairs list early.

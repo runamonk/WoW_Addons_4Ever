@@ -47,7 +47,7 @@ Q.EnableHover()
 Q.EnableMinimap()
 local orig=Q.Collect
 local collects=0
-Q.Collect=function(m,settings,add)
+Q.Collect=function(m,settings,world,add)
  collects=collects+1
  add("monster",.55,.5,7,"Kill")
  add("turnin",.55,.5,8,"Turn in")

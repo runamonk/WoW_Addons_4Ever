@@ -67,7 +67,7 @@ assert(settings.focusOnly)
 settings.focusOnly=false
 function collect(m)
  local out={}
- Q.Collect(m,settings,function(k,x,y,id,title,source,text)
+ Q.Collect(m,settings,false,function(k,x,y,id,title,source,text)
  assert(x>=0 and y>=0 and x<=1 and y<=1);out[id]=out[id] or {};table.insert(out[id],{k,x,y,source,text}) end)
  return out end
 local r=collect(1429);for id,p in pairs(r) do print("starter",id,Q.Quest(id).name,p[1][4]) end

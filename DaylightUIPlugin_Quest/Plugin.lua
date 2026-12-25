@@ -35,7 +35,7 @@ local function enable(mod)
         local map = WorldMapFrame and WorldMapFrame:IsShown() and WorldMapFrame:GetMapID() or C_Map.GetBestMapForUnit("player")
         if not map then return end
         local n = 0
-        local active, missing = Q.Collect(map, mod.db, function() n = n + 1 end)
+        local active, missing = Q.Collect(map, mod.db, false, function() n = n + 1 end)
         print(("Quest Assistant: map %d • %d in log • %d missing from QuestieDB • %d locations before grouping"):format(map, active, missing, n))
     end
 end
