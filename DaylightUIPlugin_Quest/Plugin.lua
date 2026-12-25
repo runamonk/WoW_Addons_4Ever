@@ -112,7 +112,7 @@ DaylightUI:RegisterModule("QuestAssistant", {
             } },
             { label = "Turn-ins", items = {
                 { type = "toggle", key = "turnins", label = "Ready to turn in",
-                  desc = "A gold marker on whoever takes a finished quest back." },
+                  desc = "A gold marker on whoever takes a finished quest back, in place of the game's own turn-in pin." },
                 { type = "toggle", key = "incomplete", label = "Turn-in locations for unfinished quests",
                   desc = "A grey marker on whoever will take the quest back, before it's done. Follows the focused quest setting." },
             } },

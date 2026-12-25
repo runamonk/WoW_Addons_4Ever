@@ -722,6 +722,12 @@ local function restyle(pin)
         pin:HookScript("OnLeave", function(self) self.daylightOver = nil; restyle(self) end)
     end
     local file = Q.module.db.on and questPinArt(icon:GetAtlas()) or nil
+    -- A turn-in is ours already (with the NPC and a waypoint click), from our
+    -- data or this pin's own spot, so the game's is hidden while ours show.
+    -- Shown again only if it was us that hid it.
+    local hide = file == "turnin" and Q.module.db.turnins
+    if hide then pin.daylightHidden = true; pin:Hide()
+    elseif pin.daylightHidden then pin.daylightHidden = nil; pin:Show() end
     -- By name: a pin without one of these would end an ipairs list early.
     for _, key in ipairs({ "NormalTexture", "PushedTexture", "HighlightTexture", "Display" }) do
         if pin[key] then pin[key]:SetAlpha(file and 0 or 1) end
