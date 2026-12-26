@@ -46,6 +46,7 @@ DaylightUI={RegisterPlugin=noop,RegisterModule=function(self,name,mod)
  shipped={};for k,v in pairs(mod.defaults) do shipped[k]=v end
  settings=mod.defaults;settings.trackClass=false;settings.trackActive=false;mod.db=settings;mod:OnEnable() end}
 DaylightUI.GetModule=noop
+DaylightUI.Get=noop
 MapCanvasDataProviderMixin={GetMap=function() return WorldMapFrame end}
 local dummy=setmetatable({},{__index=function() return noop end})
 GameTooltip=dummy

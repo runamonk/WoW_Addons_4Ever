@@ -225,8 +225,7 @@ local function paintWaypoint()
     local size = db.waypointMiniSize
     local file, r, g, b, foot, bobs = Q.WaypointLook()
     Q.Bob(wp.tex, bobs, size)
-    local st = C_SuperTrack
-    local followed = st and st.IsSuperTrackingUserWaypoint and st.IsSuperTrackingUserWaypoint()
+    local followed = Q.WaypointFollowed()
     wp:SetSize(size, size)
     wp.tex:SetTexture(file)
     wp.tex:SetVertexColor(r, g, b)
@@ -235,7 +234,9 @@ local function paintWaypoint()
     wp.tex:SetPoint("CENTER", wp, "CENTER", foot[1] * size, foot[2] * size)
     wp.ring:SetSize(size * 1.4, size * 1.4)
     wp.ring:SetVertexColor(r, g, b)
-    wp.followAlpha = followed and 1 or 0.6
+    -- A waypoint not followed (clicked off on the world map) stays there, dimmed;
+    -- on the minimap it goes, as the game's own does.
+    wp.followAlpha = followed and 1 or 0
     local pulse = followed and db.waypointPulse
     wp.ring:SetShown(pulse)
     if pulse then wp.anim:Play() else wp.anim:Stop() end

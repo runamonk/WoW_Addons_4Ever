@@ -980,7 +980,7 @@ local function restyleWaypoint(pin)
     if pin.Highlight then pin.Highlight:SetAlpha(on and 0 or 1) end
     pin.daylight:SetShown(on)
     local atlas = icon:GetAtlas()
-    local followed = type(atlas) == "string" and not atlas:find("Untracked")
+    local followed = type(atlas) == "string" and not atlas:find("Untracked") or Q.WaypointFollowed()
     local pulse = on and followed and db.waypointPulse
     pin.daylightPulse:SetShown(pulse)
     if pulse then pin.daylightAnim:Play() else pin.daylightAnim:Stop() end

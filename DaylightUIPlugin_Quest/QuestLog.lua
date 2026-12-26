@@ -60,8 +60,10 @@ function Q.IsPicked(point)
 end
 
 -- Click a marker: the game's waypoint goes there and DaylightUI's arrow follows it.
+-- pick: set for the picked quest (Q.PickWaypoint), which stays the pick, so the
+-- game keeps following the quest and the tracker's icon stays on.
 local hinted
-function Q.SetWaypoint(point, map)
+function Q.SetWaypoint(point, map, pick)
     local st = C_SuperTrack
     if not (map and C_Map.SetUserWaypoint and UiMapPoint and st and st.SetSuperTrackedUserWaypoint) then return end
     if C_Map.CanSetUserWaypointOnMap and not C_Map.CanSetUserWaypointOnMap(map) then return end
@@ -69,6 +71,11 @@ function Q.SetWaypoint(point, map)
     local keep = focusedQuest()
     for _, line in ipairs(point.lines) do
         if line.id and log.GetLogIndexForQuestID and log.GetLogIndexForQuestID(line.id) then keep = line.id; break end
+    end
+    if pick then
+        Q.waypoint = { map = map, x = point.x, y = point.y, quest = pick, picked = true }
+        C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(map, point.x, point.y))
+        return Q.Refresh()
     end
     Q.waypoint = { map = map, x = point.x, y = point.y, quest = keep }
     C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(map, point.x, point.y))
@@ -80,6 +87,52 @@ function Q.SetWaypoint(point, map)
         print("Quest Assistant: turn on Quest Tracker > Navigation > Arrow to the nearest objective in DaylightUI to see the arrow.")
     end
     Q.Refresh()
+end
+
+-- Is the map's waypoint the one we set? (map, x, y as stored, the client may round.)
+local function stillMine(mine)
+    local now = C_Map.GetUserWaypoint and C_Map.GetUserWaypoint()
+    return mine ~= nil and now ~= nil and now.uiMapID == mine.map and math.abs(now.position.x - mine.x) < 1e-4
+        and math.abs(now.position.y - mine.y) < 1e-4
+end
+
+-- Followed: the game follows the waypoint, or it's ours on the quest still picked.
+function Q.WaypointFollowed()
+    local st = C_SuperTrack
+    if st and st.IsSuperTrackingUserWaypoint and st.IsSuperTrackingUserWaypoint() then return true end
+    local mine = Q.waypoint
+    local id = st and st.GetSuperTrackedQuestID and st.GetSuperTrackedQuestID()
+    return mine ~= nil and mine.picked == true and id == mine.quest and stillMine(mine)
+end
+
+-- A quest picked (its icon in the tracker): a waypoint on its quest area or
+-- turn-in marker on this map, as a marker click puts it. Unpicked, handed in or
+-- abandoned, ours comes down. Not with DaylightUI's own quest marker on, which
+-- pins the picked quest itself.
+local lastPick
+function Q.PickWaypoint()
+    local st = C_SuperTrack
+    local id = st and st.GetSuperTrackedQuestID and st.GetSuperTrackedQuestID() or 0
+    if id == lastPick then return end
+    lastPick = id
+    if not Q.module.db.pickWaypoint or DaylightUI:Get("Quests", "nav.marker") == true then return end
+    if id <= 0 then
+        -- Not when the waypoint itself took over the follow: it's wanted then.
+        if st.IsSuperTrackingUserWaypoint and st.IsSuperTrackingUserWaypoint() then return end
+        local mine = Q.waypoint
+        if mine and mine.picked and stillMine(mine) and C_Map.ClearUserWaypoint then
+            Q.waypoint = nil
+            C_Map.ClearUserWaypoint()
+        end
+        return
+    end
+    local map = C_Map.GetBestMapForUnit("player")
+    if not map then return end
+    local best
+    for _, point in pairs(Q.MapPoints(map)) do
+        if Q.IsPicked(point) and (not best or point.style.priority > best.style.priority) then best = point end
+    end
+    if best then Q.SetWaypoint(best, map, id) end
 end
 
 local function objectives(id, put)

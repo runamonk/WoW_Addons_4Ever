@@ -24,6 +24,7 @@ local function enable(mod)
                 Q.Attach()
             end
         else
+            if event == "SUPER_TRACKING_CHANGED" then Q.PickWaypoint() end
             Q.Refresh()
         end
     end)
@@ -48,7 +49,7 @@ local defaults = {
     hideStock = true, arrow = true, arrowStyle = "faceted", arrowSize = 22, mapArrowSize = 22,
     arrowAccent = false, arrowAlpha = 1, arrowColor = { 1, 0.84, 0.2 },
     waypointPin = true, waypointStyle = "diamond", waypointSize = 24, waypointMiniSize = 18, waypointAccent = false,
-    waypointColor = { 1, 0.84, 0.2 }, waypointPulse = true,
+    waypointColor = { 1, 0.84, 0.2 }, waypointPulse = true, pickWaypoint = true,
 }
 for _, p in ipairs(Q.professions) do defaults["track_" .. p.key] = false end
 for _, v in ipairs(Q.vendors) do defaults["vendor_" .. v.key] = false end
@@ -126,6 +127,8 @@ DaylightUI:RegisterModule("QuestAssistant", {
                 { type = "toggle", key = "waypointPulse", label = "Pulse",
                   desc = "A ring breathes out from the pin while you follow it, so it's easy to find.",
                   disabled = function(get) return not get("waypointPin") end },
+                { type = "toggle", key = "pickWaypoint", label = "Waypoint on the picked quest",
+                  desc = "Picking a quest (its icon in the tracker) puts a waypoint on its quest area or turn-in, as a marker click does; unpicking takes it down. Not while Daylight UI's own quest marker is on, which does the same." },
             } },
             { label = "Objectives", switch = "objectives", items = {
                 { type = "toggle", key = "objectives", label = "Unfinished objectives",
