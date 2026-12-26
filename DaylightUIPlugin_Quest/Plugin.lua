@@ -108,7 +108,7 @@ DaylightUI:RegisterModule("QuestAssistant", {
             } },
             { label = "Waypoint pin", switch = "waypointPin", items = {
                 { type = "toggle", key = "waypointPin", label = "Daylight waypoint pin",
-                  desc = "The game's map pin (a waypoint from a marker, a map link or a Ctrl-click) in this look, on the world map and the minimap. On the world map it still shares on Shift-click and goes on Ctrl-click." },
+                  desc = "The game's map pin (a waypoint from a marker, a map link or a Ctrl-click) in this look, on the world map and the minimap. On the world map a click takes it off and Shift-click shares it." },
                 { type = "dropdown", key = "waypointStyle", label = "Pin style",
                   values = { diamond = "Diamond", dot = "Dot", bullseye = "Bullseye", star = "Star", flag = "Flag", pin = "Pin", crosshair = "Crosshair", arrow = "Arrow" },
                   order = { "diamond", "dot", "bullseye", "star", "flag", "pin", "crosshair", "arrow" },

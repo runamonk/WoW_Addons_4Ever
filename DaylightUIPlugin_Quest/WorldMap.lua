@@ -904,7 +904,7 @@ end
 -- The game's map pin (WaypointLocationPinTemplate: an Icon, Tracked or
 -- Untracked, and a hover Highlight, checked in game) in our look. Its icon and
 -- highlight go see-through and our shape sits on top; the pin stays the game's,
--- tooltip, Shift-click share and Ctrl-click remove included. Full strength while
+-- tooltip, Shift-click share and removing it (any click) included. Full strength while
 -- followed, a pulse ring then if wanted, a little bigger under the mouse.
 local WAYPOINT_PIN = "WaypointLocationPinTemplate"
 -- Flag and pin stand on the spot with their foot: shift up (and right) by this
@@ -974,6 +974,16 @@ local function restyleWaypoint(pin)
         hooksecurefunc(icon, "SetAtlas", function() restyleWaypoint(pin) end)
         pin:HookScript("OnEnter", function(self) self.daylightOver = true; restyleWaypoint(self) end)
         pin:HookScript("OnLeave", function(self) self.daylightOver = nil; restyleWaypoint(self) end)
+        -- A plain click takes it off; the game's only toggles following (Ctrl-click
+        -- removes). After the game's own handler, so Shift-click still shares.
+        pin:HookScript("OnMouseUp", function(self, button)
+            if button ~= "LeftButton" or not Q.module.db.waypointPin or not self:IsMouseOver() then return end
+            if IsModifiedClick("CHATLINK") or IsControlKeyDown() then return end
+            if not (C_Map.HasUserWaypoint and C_Map.HasUserWaypoint()) then return end
+            Q.waypoint = nil
+            C_Map.ClearUserWaypoint()
+            C_SuperTrack.SetSuperTrackedUserWaypoint(false)
+        end)
     end
     local on = db.waypointPin
     icon:SetAlpha(on and 0 or 1)
