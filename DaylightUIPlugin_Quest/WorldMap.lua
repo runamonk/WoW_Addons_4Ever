@@ -722,8 +722,8 @@ local function draw(self)
     Q.searchWords = words
     for _, point in pairs(points) do
         if Q.Matches(point, Q.search) then self:GetMap():AcquirePin(template, point, Q.module.db.size) end
-        -- The selected quest area (its waypoint set) keeps its area drawn.
-        if point.style == art.area and Q.IsWaypoint(map, point.x, point.y) then Q.selectedArea = point end
+        -- The selected quest area (its waypoint set, or its quest picked) keeps its area drawn.
+        if point.style == art.area and (Q.IsWaypoint(map, point.x, point.y) or Q.IsPicked(point)) then Q.selectedArea = point end
     end
     drawSpots(Q.selectedArea)
     Q.SpreadSoon()

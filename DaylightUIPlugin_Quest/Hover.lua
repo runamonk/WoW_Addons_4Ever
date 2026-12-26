@@ -21,8 +21,8 @@ function Q.Highlight(pin)
     if pin.badge then pin.badge:SetAlpha(alpha) end
     if pin.level then pin.level:SetAlpha(alpha) end
     if pin.leader then pin.leader:SetAlpha(alpha); pin.dot:SetAlpha(alpha) end
-    -- The marker whose waypoint is set: an accent ring behind it.
-    local selected = not pin.point.zone and Q.IsWaypoint(pin.mapID, pin.point.x, pin.point.y)
+    -- The marker whose waypoint is set, or the picked quest's: an accent ring behind it.
+    local selected = not pin.point.zone and (Q.IsWaypoint(pin.mapID, pin.point.x, pin.point.y) or Q.IsPicked(pin.point))
     if selected and not pin.ring then
         pin.ring = pin:CreateTexture(nil, "BACKGROUND")
         pin.ring:SetPoint("CENTER", pin.icon)

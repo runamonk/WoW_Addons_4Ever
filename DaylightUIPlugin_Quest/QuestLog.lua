@@ -47,6 +47,18 @@ function Q.IsWaypoint(map, x, y)
         and math.abs(now.position.y - mine.y) < 1e-4
 end
 
+-- Is this the quest area or turn-in marker of the quest picked in the tracker?
+-- The game's own pins showed that, and they're hidden now.
+function Q.IsPicked(point)
+    local st = C_SuperTrack
+    local id = st and st.GetSuperTrackedQuestID and st.GetSuperTrackedQuestID()
+    if not (id and id > 0) or (point.style ~= Q.art.area and point.style ~= Q.art.turnin) then return false end
+    for _, line in ipairs(point.lines) do
+        if line.id == id then return true end
+    end
+    return false
+end
+
 -- Click a marker: the game's waypoint goes there and DaylightUI's arrow follows it.
 local hinted
 function Q.SetWaypoint(point, map)
