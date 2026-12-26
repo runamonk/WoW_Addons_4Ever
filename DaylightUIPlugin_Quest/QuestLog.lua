@@ -67,6 +67,17 @@ function Q.SetWaypoint(point, map, pick)
     local st = C_SuperTrack
     if not (map and C_Map.SetUserWaypoint and UiMapPoint and st and st.SetSuperTrackedUserWaypoint) then return end
     if C_Map.CanSetUserWaypointOnMap and not C_Map.CanSetUserWaypointOnMap(map) then return end
+    -- The marker followed already: a second click takes the waypoint off. One
+    -- from a picked quest unpicks it too, or the pick would put it back.
+    local mine = Q.waypoint
+    local same = mine and mine.map == map and mine.x == point.x and mine.y == point.y
+    if not pick and same and (Q.IsWaypoint(map, point.x, point.y) or mine.picked and Q.WaypointFollowed()) then
+        Q.waypoint = nil
+        if C_Map.ClearUserWaypoint then C_Map.ClearUserWaypoint() end
+        if mine.picked and st.SetSuperTrackedQuestID then st.SetSuperTrackedQuestID(0) end
+        print("Quest Assistant: waypoint cleared.")
+        return Q.Refresh()
+    end
     -- Keep the focused quest's objectives, or switch to the clicked quest if it's in the log.
     local keep = focusedQuest()
     for _, line in ipairs(point.lines) do

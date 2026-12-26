@@ -30,8 +30,8 @@ tracked=33;assert(shown()[33]=="item")
 Q.module.db.waypointPin=true
 Q.SetWaypoint({x=.4,y=.6,lines={{title="Hogger"}}},1429);assert(#printed==1);printed={}
 Q.module.db.waypointPin=false
-Q.SetWaypoint({x=.4,y=.6,lines={{title="Hogger"}}},1429)
-assert(wp.uiMapID==1429 and wp.position.x==.4 and tracked==0)
+Q.SetWaypoint({x=.42,y=.6,lines={{title="Hogger"}}},1429)
+assert(wp.uiMapID==1429 and wp.position.x==.42 and tracked==0)
 assert(shown()[33]=="item" and not shown()[7])
 assert(#printed==2 and printed[2]:find("Navigation"))
 -- Hint only once
@@ -46,6 +46,11 @@ assert(shown()[7]=="monster")
 wp={uiMapID=1429,position={x=.9,y=.9}};assert(not shown()[7])
 -- Unplaceable map: nothing changes.
 local before=wp;Q.SetWaypoint({x=.1,y=.1,lines={{title="x"}}},999);assert(wp==before)
+-- The same marker again takes it off; a third click sets it again.
+C_Map.ClearUserWaypoint=function() wp=nil end
+Q.SetWaypoint({x=.6,y=.6,lines={{title="x"}}},1429);assert(wp.position.x==.6)
+Q.SetWaypoint({x=.6,y=.6,lines={{title="x"}}},1429);assert(wp==nil and Q.waypoint==nil)
+Q.SetWaypoint({x=.6,y=.6,lines={{title="x"}}},1429);assert(wp.position.x==.6)
 
 -- World map pin clicks
 local parent,setmap
