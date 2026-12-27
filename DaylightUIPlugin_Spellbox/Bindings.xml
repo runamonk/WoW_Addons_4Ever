@@ -1,0 +1,15 @@
+<Bindings>
+    <!-- A key per group, under Daylight UI in the game's Key Bindings. Dock.lua
+         names them and points each key at the dock button holding its group. -->
+    <Binding name="DAYLIGHTUI_SPELLBOX_HEARTH" category="BINDING_HEADER_DAYLIGHTUI"></Binding>
+    <Binding name="DAYLIGHTUI_SPELLBOX_SETS" category="BINDING_HEADER_DAYLIGHTUI"></Binding>
+    <Binding name="DAYLIGHTUI_SPELLBOX_TELEPORTS" category="BINDING_HEADER_DAYLIGHTUI"></Binding>
+    <Binding name="DAYLIGHTUI_SPELLBOX_PORTALS" category="BINDING_HEADER_DAYLIGHTUI"></Binding>
+    <Binding name="DAYLIGHTUI_SPELLBOX_CONJURE" category="BINDING_HEADER_DAYLIGHTUI"></Binding>
+    <Binding name="DAYLIGHTUI_SPELLBOX_DEMONS" category="BINDING_HEADER_DAYLIGHTUI"></Binding>
+    <Binding name="DAYLIGHTUI_SPELLBOX_STONES" category="BINDING_HEADER_DAYLIGHTUI"></Binding>
+    <Binding name="DAYLIGHTUI_SPELLBOX_STEEDS" category="BINDING_HEADER_DAYLIGHTUI"></Binding>
+    <Binding name="DAYLIGHTUI_SPELLBOX_PETS" category="BINDING_HEADER_DAYLIGHTUI"></Binding>
+    <Binding name="DAYLIGHTUI_SPELLBOX_ASPECTS" category="BINDING_HEADER_DAYLIGHTUI"></Binding>
+    <Binding name="DAYLIGHTUI_SPELLBOX_TRACKING" category="BINDING_HEADER_DAYLIGHTUI"></Binding>
+</Bindings>

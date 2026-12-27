@@ -195,6 +195,7 @@ local function paintLook(a)
         return
     end
     a.lit:Show()
+    if a.HotKey then a.HotKey:SetAlpha(1) end
     a.icon:ClearAllPoints()
     a.icon:SetPoint("TOPLEFT", 2, -2)
     a.icon:SetPoint("BOTTOMRIGHT", -2, 2)
@@ -444,14 +445,18 @@ local function spellDrag(fb, fly)
 end
 
 local function makeGroup(i)
-    local b = CreateFrame("Button", nil, dock, "SecureActionButtonTemplate")
+    -- Named, so a key can click it (bindKeys).
+    local b = CreateFrame("Button", "DaylightUISpellboxButton" .. i, dock, "SecureActionButtonTemplate")
     b.index = i
     local a = dress(b)
     a.edge = a:CreateTexture(nil, "OVERLAY")
-    -- Count is where the bars' skin looks for a button's count.
+    -- Count and HotKey are where the bars' skin looks for a button's count and
+    -- key; it hides HotKey and draws the key its own way.
     b.count = API.Text(a, "small", "RIGHT")
     b.count:SetPoint("BOTTOMRIGHT", -3, 3)
     a.Count = b.count
+    a.HotKey = API.Text(a, "small", "RIGHT")
+    a.HotKey:SetPoint("TOPRIGHT", -3, -3)
     b:HookScript("OnEnter", groupTip)
     b:RegisterForDrag("LeftButton")
     b:SetScript("OnDragStart", groupDrag)
@@ -592,6 +597,41 @@ local function known(g, id)
     return false
 end
 
+-- Each group's key (Bindings.xml), named for the game's Key Bindings.
+local function bindingOf(key) return "DAYLIGHTUI_SPELLBOX_" .. key:upper() end
+_G["BINDING_NAME_" .. bindingOf("hearth")] = "Spellbox: Hearthstone"
+_G["BINDING_NAME_" .. bindingOf("sets")] = "Spellbox: Equipment sets"
+for _, groups in pairs(S.GROUPS) do
+    for _, def in ipairs(groups) do _G["BINDING_NAME_" .. bindingOf(def.key)] = "Spellbox: " .. def.label end
+end
+
+local function keysOf(g)
+    local out = {}
+    for _, k in ipairs({ GetBindingKey(bindingOf(g.key)) }) do
+        if type(k) == "string" and k ~= "" then out[#out + 1] = k end
+    end
+    return out
+end
+
+-- Points each group's keys at the dock button holding it, as Daylight UI's
+-- craft key does (an override, never your saved binds). Only when they
+-- changed: setting them fires UPDATE_BINDINGS, which lays out again.
+local bindOwner, bound
+local function bindKeys()
+    local list = {}
+    for i, g in ipairs(current) do
+        for _, k in ipairs(keysOf(g)) do list[#list + 1] = k .. "=" .. i end
+    end
+    local now = table.concat(list, " ")
+    if now == bound then return end
+    bound = now
+    bindOwner = bindOwner or CreateFrame("Frame")
+    ClearOverrideBindings(bindOwner)
+    for k, i in now:gmatch("(%S+)=(%d+)") do
+        SetOverrideBindingClick(bindOwner, false, k, groupButtons[tonumber(i)]:GetName(), "LeftButton")
+    end
+end
+
 function S.Layout()
     if not dock then return end
     if InCombatLockdown() then pending = true return end
@@ -682,6 +722,8 @@ function S.Layout()
             b.art.edge:Show()
             placeSpells(fly, b, g, w, h, dir)
         end
+        local keys = keysOf(g)
+        b.art.HotKey:SetText(keys[1] and GetBindingText(keys[1], true) or "")
         paintLook(b.art)
         b:Show()
     end
@@ -689,6 +731,7 @@ function S.Layout()
         groupButtons[i]:Hide()
         flyouts[i]:Hide()
     end
+    bindKeys()
     dock:SetAttribute("count", #current)
     local n = math.max(1, #current)
     local step = across and w or h
@@ -779,7 +822,7 @@ function S.Enable(me)
     if DaylightUI.On then DaylightUI.On("MoverApplied", later) end
 
     local events = CreateFrame("Frame")
-    for _, e in ipairs({ "SPELLS_CHANGED", "PLAYER_REGEN_ENABLED", "BAG_UPDATE_DELAYED",
+    for _, e in ipairs({ "SPELLS_CHANGED", "UPDATE_BINDINGS", "PLAYER_REGEN_ENABLED", "BAG_UPDATE_DELAYED",
         "SPELL_UPDATE_COOLDOWN", "BAG_UPDATE_COOLDOWN" }) do events:RegisterEvent(e) end
     pcall(events.RegisterEvent, events, "GLOBAL_MOUSE_DOWN")
     -- Sets made, changed or put on: one swap changes many slots, so once a frame.
@@ -798,7 +841,7 @@ function S.Enable(me)
             later()
         elseif event == "EQUIPMENT_SETS_CHANGED" or event == "PLAYER_EQUIPMENT_CHANGED" then
             later()
-        elseif event == "SPELLS_CHANGED" or (event == "PLAYER_REGEN_ENABLED" and pending) then
+        elseif event == "SPELLS_CHANGED" or event == "UPDATE_BINDINGS" or (event == "PLAYER_REGEN_ENABLED" and pending) then
             S.Layout()
         elseif event == "BAG_UPDATE_DELAYED" then
             if (itemCount(S.HEARTHSTONE) > 0) ~= hadHearth then S.Layout() else S.PaintCounts() end
