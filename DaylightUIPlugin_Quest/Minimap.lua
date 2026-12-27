@@ -55,6 +55,8 @@ end
 local function number(n)
     return type(n) == "number" and not DaylightUI.IsSecret(n)
 end
+-- For the gathering line in the minimap's tooltip (Gather.lua).
+Q.ViewRadius, Q.MapYards = viewRadius, dimensions
 
 local function update()
     local map = C_Map.GetBestMapForUnit("player")

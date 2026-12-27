@@ -15,5 +15,6 @@ QuestLog.lua
 WorldMap.lua
 Pins.xml
 Minimap.lua
+Gather.lua
 Hover.lua
 Plugin.lua

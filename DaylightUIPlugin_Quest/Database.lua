@@ -54,6 +54,9 @@ local function entity(source, id, add, side, rate)
     end)
 end
 
+-- Every spawn of an object: add(map, x, y), x and y 0-1.
+function Q.ObjectSpots(id, add) locations(db.Object.spawns(id), add) end
+
 function Q.Givers(group, add, side)
     for _, id in ipairs(group[1] or {}) do entity(db.Npc, id, add, side) end
     for _, id in ipairs(group[2] or {}) do entity(db.Object, id, add) end

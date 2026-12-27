@@ -11,6 +11,7 @@ local function enable(mod)
     mod.ShowFlightList = Q.ShowFlightList
     Q.EnableHover()
     Q.EnableMinimap()
+    Q.EnableGather()
     local events = CreateFrame("Frame")
     for _, event in ipairs({
         "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_TURNED_IN", "QUEST_WATCH_LIST_CHANGED",
@@ -49,7 +50,7 @@ local defaults = {
     hideStock = true, arrow = true, arrowStyle = "faceted", arrowSize = 22, mapArrowSize = 22,
     arrowAccent = false, arrowAlpha = 1, arrowColor = { 1, 0.84, 0.2 },
     waypointPin = true, waypointStyle = "diamond", waypointSize = 24, waypointMiniSize = 18, waypointAccent = false,
-    waypointColor = { 1, 0.84, 0.2 }, waypointPulse = true, pickWaypoint = true,
+    waypointColor = { 1, 0.84, 0.2 }, waypointPulse = true, pickWaypoint = true, gatherTips = true,
 }
 for _, p in ipairs(Q.professions) do defaults["track_" .. p.key] = false end
 for _, v in ipairs(Q.vendors) do defaults["vendor_" .. v.key] = false end
@@ -82,6 +83,10 @@ DaylightUI:RegisterModule("QuestAssistant", {
                 { type = "toggle", key = "hideStock", label = "Hide the game's own icons for these",
                   desc = "Turns off the game's minimap tracking for what these markers show: flight masters, mailboxes, trainers, innkeepers and other services. Switched back on when this is off.",
                   disabled = function(get) return not get("minimap") end },
+            } },
+            { label = "Gathering", items = {
+                { type = "toggle", key = "gatherTips", label = "Skill needed in the minimap tooltip",
+                  desc = "Hovering a herb or vein on the minimap adds the skill it takes, in its color: red too low, then orange, yellow, green and gray. Found by where the cursor is, from QuestieDB's spawns, so where two kinds grow side by side it can name the wrong one." },
             } },
             { label = "Player arrow", switch = "arrow", items = {
                 { type = "toggle", key = "arrow", label = "Daylight player arrow",
