@@ -651,7 +651,10 @@ function S.Layout()
             b:SetAttribute("spell1", nil)
             b:SetAttribute("fly", i)
             b.shown, b.set = nil, s.id
-            b.art.icon:SetTexture(s.icon)
+            -- It shows the set you're in (the next one only when in none).
+            local byId = {}
+            for _, v in ipairs(g.sets) do byId[v.id] = v end
+            b.art.icon:SetTexture((currentSet(g, byId) or s).icon)
             paintEdge(b.art, dir)
             b.art.edge:Show()
             placeSpells(fly, b, g, w, h, dir)
