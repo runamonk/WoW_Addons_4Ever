@@ -64,22 +64,52 @@ local function equip(id)
     elseif C_EquipmentSet and C_EquipmentSet.UseEquipmentSet then C_EquipmentSet.UseEquipmentSet(id) end
 end
 
--- What a left click puts on: the set after the one worn, so two sets swap.
--- Wearing none of them, the last picked, else the first.
-local function nextSet(g)
-    for k, s in ipairs(g.sets) do
-        if s.worn then return g.sets[k % #g.sets + 1] end
-    end
-    for _, s in ipairs(g.sets) do
-        if s.id == S.db.last.sets then return s end
-    end
-    return g.sets[1]
-end
-
 local function wornSet(g)
     for _, s in ipairs(g.sets) do
         if s.worn then return s end
     end
+end
+
+-- The two sets a click swaps between, picked with a right-click in the
+-- fly-out, newest first. Per character: each has its own sets.
+local function pair()
+    local key = (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")
+    S.db.pair = S.db.pair or {}
+    S.db.pair[key] = S.db.pair[key] or {}
+    return S.db.pair[key]
+end
+
+local function inPair(id)
+    for _, v in ipairs(pair()) do
+        if v == id then return true end
+    end
+    return false
+end
+
+-- In the pair, or out of it again; a third replaces the older one.
+local function togglePair(id)
+    local p = pair()
+    for k, v in ipairs(p) do
+        if v == id then table.remove(p, k) return end
+    end
+    table.insert(p, 1, id)
+    p[3] = nil
+end
+
+-- What a left click puts on: the other set of the pair, the first wearing
+-- neither. Without a pair, the set after the one worn; wearing none, the last
+-- picked, else the first.
+local function nextSet(g)
+    local byId = {}
+    for _, s in ipairs(g.sets) do byId[s.id] = s end
+    for _, id in ipairs(pair()) do
+        local s = byId[id]
+        if s and not s.worn then return s end
+    end
+    for k, s in ipairs(g.sets) do
+        if s.worn then return g.sets[k % #g.sets + 1] end
+    end
+    return byId[S.db.last.sets] or g.sets[1]
 end
 
 -- The action bars' own button skin, while that module is on.
@@ -236,6 +266,8 @@ local function setTip(self)
     if GameTooltip.SetEquipmentSet then GameTooltip:SetEquipmentSet(self.setID)
     else GameTooltip:SetText(self.setName, 1, 1, 1) end
     GameTooltip:AddLine("Click to put it on", 0.8, 0.8, 0.8)
+    GameTooltip:AddLine(inPair(self.setID) and "Right-click: take it out of the swap"
+        or "Right-click: swap with this one", 0.8, 0.8, 0.8)
     GameTooltip:Show()
 end
 
@@ -435,7 +467,8 @@ local function makeSpell(fly)
 end
 
 -- A set in the fly-out: a click closes it (secure, so in a fight too) and puts
--- the set on. The one worn has a check.
+-- the set on; a right-click puts it in the swap pair or takes it out. The one
+-- worn has a check, the pair an accent dot.
 local function makeSet(fly)
     local fb = CreateFrame("Button", nil, fly, "SecureActionButtonTemplate")
     local a = dress(fb)
@@ -443,9 +476,20 @@ local function makeSet(fly)
     fb.check:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
     fb.check:SetPoint("BOTTOMRIGHT", -2, 2)
     fb.check:SetSize(14, 14)
+    fb.paired = a:CreateTexture(nil, "OVERLAY", nil, 7)
+    fb.paired:SetTexture("Interface\\Buttons\\WHITE8X8")
+    fb.paired:SetPoint("TOPLEFT", 3, -3)
+    fb.paired:SetSize(6, 6)
     fb:HookScript("OnEnter", setTip)
-    SecureHandlerWrapScript(fb, "OnClick", dock, [[ self:GetParent():Hide() ]])
+    -- A right-click leaves it open, so the dot can be seen to move.
+    SecureHandlerWrapScript(fb, "OnClick", dock, [[ if button ~= "RightButton" then self:GetParent():Hide() end ]])
     fb:HookScript("OnClick", function(self, button)
+        if button == "RightButton" then
+            togglePair(self.setID)
+            self.paired:SetShown(inPair(self.setID))
+            if GameTooltip:IsOwned(self) then setTip(self) end
+            return S.Layout()
+        end
         if button ~= "LeftButton" then return end
         S.db.last.sets = self.setID
         equip(self.setID)
@@ -482,6 +526,8 @@ local function placeSpells(fly, b, g, w, h, dir)
         if g.sets then
             fb.setID, fb.setName = s.id, s.name
             fb.check:SetShown(s.worn)
+            fb.paired:SetShown(inPair(s.id))
+            API.PaintAccent(fb.paired, 1)
         else
             fb.spellID, fb.spellName = s.id, s.name
             fb:SetAttribute("spell", s.id)
