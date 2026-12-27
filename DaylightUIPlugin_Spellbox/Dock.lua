@@ -70,10 +70,15 @@ local function wornSet(g)
     end
 end
 
+-- Sets are per character, so what we keep about them is too.
+local function charKey()
+    return (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")
+end
+
 -- The two sets a click swaps between, picked with a right-click in the
--- fly-out, newest first. Per character: each has its own sets.
+-- fly-out, newest first.
 local function pair()
-    local key = (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")
+    local key = charKey()
     S.db.pair = S.db.pair or {}
     S.db.pair[key] = S.db.pair[key] or {}
     return S.db.pair[key]
@@ -96,11 +101,12 @@ local function togglePair(id)
     p[3] = nil
 end
 
--- The set you're in. The game calls a set worn when all its items are on, so a
--- one-item set inside a bigger one is worn too; the one put on here last wins.
+-- The set you're in: the last one put on, from here or anywhere else, while
+-- it's all still on. The game's own "worn" can't say: it calls a one-item set
+-- worn too when a bigger set holds that item.
 local function currentSet(g, byId)
-    local last = byId[S.db.last.sets]
-    if last and last.worn then return last end
+    local active = byId[S.db.active and S.db.active[charKey()]]
+    if active and active.worn then return active end
     return wornSet(g)
 end
 
@@ -490,6 +496,15 @@ local function makeSet(fly)
     fb.check:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
     fb.check:SetPoint("BOTTOMRIGHT", -2, 2)
     fb.check:SetSize(14, 14)
+    -- The set you're in gets an accent outline.
+    fb.outline = {}
+    for k, p in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" },
+                         { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
+        local e = a:CreateTexture(nil, "OVERLAY", nil, 6)
+        e:SetPoint(p[1])
+        e:SetPoint(p[2])
+        fb.outline[k] = e
+    end
     fb:HookScript("OnEnter", setTip)
     -- A right-click leaves it open, so the check can be seen to move.
     SecureHandlerWrapScript(fb, "OnClick", dock, [[ if button ~= "RightButton" then self:GetParent():Hide() end ]])
@@ -531,11 +546,24 @@ local function placeSpells(fly, b, g, w, h, dir)
     if g.sets then pool, other = fly.sets, fly.buttons end
     local n = #list
     local one = (dir.dx == 0 and h or w) + GAP   -- one step along the fly-out
+    local on
+    if g.sets then
+        local byId = {}
+        for _, s in ipairs(g.sets) do byId[s.id] = s end
+        on = currentSet(g, byId)
+    end
     for k, s in ipairs(list) do
         local fb = pool[k] or (g.sets and makeSet or makeSpell)(fly)
         if g.sets then
             fb.setID, fb.setName = s.id, s.name
             fb.check:SetShown(inPair(s.id))
+            local Pixel = DaylightUI.Pixel
+            local px = Pixel and Pixel.Px and Pixel.Px(fb, 2) or 1
+            for e, t in ipairs(fb.outline) do
+                if e <= 2 then t:SetHeight(px) else t:SetWidth(px) end
+                t:SetShown(s == on)
+                if s == on then API.PaintAccent(t, 1) end
+            end
         else
             fb.spellID, fb.spellName = s.id, s.name
             fb:SetAttribute("spell", s.id)
@@ -756,9 +784,18 @@ function S.Enable(me)
     -- Sets made, changed or put on: one swap changes many slots, so once a frame.
     pcall(events.RegisterEvent, events, "EQUIPMENT_SETS_CHANGED")
     pcall(events.RegisterEvent, events, "PLAYER_EQUIPMENT_CHANGED")
-    events:SetScript("OnEvent", function(_, event)
+    -- A set put on, from anywhere: that's the one you're in (as Daylight UI's
+    -- info panel tracks it).
+    pcall(events.RegisterEvent, events, "EQUIPMENT_SWAP_FINISHED")
+    events:SetScript("OnEvent", function(_, event, ok, id)
         if event == "PLAYER_REGEN_ENABLED" and waitingSet then equip(waitingSet) end
-        if event == "EQUIPMENT_SETS_CHANGED" or event == "PLAYER_EQUIPMENT_CHANGED" then
+        if event == "EQUIPMENT_SWAP_FINISHED" then
+            if ok == true and type(id) == "number" then
+                S.db.active = S.db.active or {}
+                S.db.active[charKey()] = id
+            end
+            later()
+        elseif event == "EQUIPMENT_SETS_CHANGED" or event == "PLAYER_EQUIPMENT_CHANGED" then
             later()
         elseif event == "SPELLS_CHANGED" or (event == "PLAYER_REGEN_ENABLED" and pending) then
             S.Layout()
