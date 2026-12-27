@@ -536,6 +536,12 @@ function S.Layout()
         h = w * (tall > 0 and tall or 100) / 100
         GAP = pad * k
     end
+    -- Whole screen pixels, or the steps add up off the grid and the last
+    -- button's edge rounds away. Daylight UI's own snap (not in the API).
+    local Pixel = DaylightUI.Pixel
+    if Pixel and Pixel.Snap then
+        w, h, GAP = Pixel.Snap(dock, w), Pixel.Snap(dock, h), Pixel.Snap(dock, GAP)
+    end
     local dir = DIRS[db.direction] or DIRS.up
     local across = dir.dx == 0
     for i, g in ipairs(current) do
