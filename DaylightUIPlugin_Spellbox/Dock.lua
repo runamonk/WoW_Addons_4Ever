@@ -75,8 +75,7 @@ local function charKey()
     return (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")
 end
 
--- The two sets a click swaps between, picked with a right-click in the
--- fly-out, newest first.
+-- The sets a click goes round, picked with a right-click in the fly-out.
 local function pair()
     local key = charKey()
     S.db.pair = S.db.pair or {}
@@ -91,14 +90,13 @@ local function inPair(id)
     return false
 end
 
--- In the pair, or out of it again; a third replaces the older one.
+-- Into the round, or out of it again.
 local function togglePair(id)
     local p = pair()
     for k, v in ipairs(p) do
         if v == id then table.remove(p, k) return end
     end
-    table.insert(p, 1, id)
-    p[3] = nil
+    p[#p + 1] = id
 end
 
 -- The set you're in: the last one put on, from here or anywhere else, while
@@ -110,17 +108,25 @@ local function currentSet(g, byId)
     return wornSet(g)
 end
 
--- What a left click puts on: the other set of the pair, the newest picked
--- wearing neither. Without a pair, the set after the one you're in; in none,
--- the last put on, else the first.
+-- What a left click puts on: the next set of the round, in the list's order,
+-- or its first when you're in none of it. Without a round (or with only the
+-- one you're in), the set after the one you're in; in none, the last put on,
+-- else the first.
 local function nextSet(g)
     local byId = {}
     for _, s in ipairs(g.sets) do byId[s.id] = s end
     local on = currentSet(g, byId)
-    for _, id in ipairs(pair()) do
-        local s = byId[id]
-        if s and s ~= on then return s end
+    local round = {}
+    for _, s in ipairs(g.sets) do
+        if inPair(s.id) then round[#round + 1] = s end
     end
+    for k, s in ipairs(round) do
+        if s == on then
+            local n = round[k % #round + 1]
+            if n ~= on then return n end
+        end
+    end
+    if round[1] and not (on and inPair(on.id)) then return round[1] end
     for k, s in ipairs(g.sets) do
         if s == on then return g.sets[k % #g.sets + 1] end
     end
@@ -284,7 +290,7 @@ local function setTip(self)
     else GameTooltip:SetText(self.setName, 1, 1, 1) end
     GameTooltip:AddLine("Click to put it on", 0.8, 0.8, 0.8)
     GameTooltip:AddLine(inPair(self.setID) and "Right-click: take it out of the swap"
-        or "Right-click: swap with this one", 0.8, 0.8, 0.8)
+        or "Right-click: add it to the swap", 0.8, 0.8, 0.8)
     GameTooltip:Show()
 end
 
@@ -296,6 +302,10 @@ local function slideIn(fly)
                 API.SlideIn(fb.art, -dir.dx * 10, -dir.dy * 10, "FAST", (k - 1) * 0.03)
             end
         end
+    end
+    -- Again on show: the skin's own gray glides back to none on a fresh button.
+    for _, fb in ipairs(fly.sets) do
+        if fb.gray and fb.art.icon.SetDesaturation then fb.art.icon:SetDesaturation(fb.gray) end
     end
     S.PaintCooldowns()
 end
@@ -487,8 +497,8 @@ local function makeSpell(fly)
 end
 
 -- A set in the fly-out: a click closes it (secure, so in a fight too) and puts
--- the set on; a right-click puts it in the swap pair or takes it out. The pair
--- has a check.
+-- the set on; a right-click puts it in the swap or takes it out. Those in the
+-- swap have a check.
 local function makeSet(fly)
     local fb = CreateFrame("Button", nil, fly, "SecureActionButtonTemplate")
     local a = dress(fb)
@@ -496,15 +506,6 @@ local function makeSet(fly)
     fb.check:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
     fb.check:SetPoint("BOTTOMRIGHT", -2, 2)
     fb.check:SetSize(14, 14)
-    -- The set you're in gets an accent outline.
-    fb.outline = {}
-    for k, p in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" },
-                         { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
-        local e = a:CreateTexture(nil, "OVERLAY", nil, 6)
-        e:SetPoint(p[1])
-        e:SetPoint(p[2])
-        fb.outline[k] = e
-    end
     fb:HookScript("OnEnter", setTip)
     -- A right-click leaves it open, so the check can be seen to move.
     SecureHandlerWrapScript(fb, "OnClick", dock, [[ if button ~= "RightButton" then self:GetParent():Hide() end ]])
@@ -557,13 +558,9 @@ local function placeSpells(fly, b, g, w, h, dir)
         if g.sets then
             fb.setID, fb.setName = s.id, s.name
             fb.check:SetShown(inPair(s.id))
-            local Pixel = DaylightUI.Pixel
-            local px = Pixel and Pixel.Px and Pixel.Px(fb, 2) or 1
-            for e, t in ipairs(fb.outline) do
-                if e <= 2 then t:SetHeight(px) else t:SetWidth(px) end
-                t:SetShown(s == on)
-                if s == on then API.PaintAccent(t, 1) end
-            end
+            -- As the stance bar shows the form you're in: the others go gray,
+            -- at the stance bar's strength. In none, all stay in color.
+            fb.gray = on and s ~= on and 0.5 or 0
         else
             fb.spellID, fb.spellName = s.id, s.name
             fb:SetAttribute("spell", s.id)
@@ -577,6 +574,7 @@ local function placeSpells(fly, b, g, w, h, dir)
             dir.dx ~= 0 and 0 or -(dir.dy < 0 and step or back))
         fb.art.icon:SetTexture(g.sets and s.icon or spellIcon(s.id))
         paintLook(fb.art)
+        if g.sets and fb.art.icon.SetDesaturation then fb.art.icon:SetDesaturation(fb.gray) end
         fb:Show()
     end
     for k = n + 1, #pool do pool[k]:Hide() end

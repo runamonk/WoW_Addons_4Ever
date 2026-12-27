@@ -31,7 +31,7 @@ DaylightUI:RegisterModule("Spellbox", {
                   order = { "start", "end", "center" } },
                 { type = "toggle", key = "hearth", label = "Hearthstone button" },
                 { type = "toggle", key = "sets", label = "Equipment sets button",
-                  desc = "Your sets from the character window's sets panel. Right-click lists them all; right-click two of those (a check marks them) and a click swaps between them. Without a pair, a click puts on the next set. In a fight it waits for the fight to end." },
+                  desc = "Your sets from the character window's sets panel. Right-click lists them all, the one you're in in color. Right-click sets there to add them to the swap (a check marks them); a click then goes round those, top to bottom. Without any, a click puts on the next set. In a fight it waits for the fight to end." },
             } },
           } },
     } },
