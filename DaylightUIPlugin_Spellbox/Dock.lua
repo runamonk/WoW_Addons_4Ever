@@ -53,6 +53,35 @@ end
 
 local function hideTip() GameTooltip:Hide() end
 
+-- Equipment sets go on from plain code (it isn't a protected call), as Daylight
+-- UI's sets panel does it. The game won't swap most gear in a fight, so a set
+-- picked then goes on when it ends; a later pick replaces it.
+local waitingSet
+local function equip(id)
+    if InCombatLockdown() then waitingSet = id return end
+    waitingSet = nil
+    if type(EquipmentManager_EquipSet) == "function" then EquipmentManager_EquipSet(id)
+    elseif C_EquipmentSet and C_EquipmentSet.UseEquipmentSet then C_EquipmentSet.UseEquipmentSet(id) end
+end
+
+-- What a left click puts on: the set after the one worn, so two sets swap.
+-- Wearing none of them, the last picked, else the first.
+local function nextSet(g)
+    for k, s in ipairs(g.sets) do
+        if s.worn then return g.sets[k % #g.sets + 1] end
+    end
+    for _, s in ipairs(g.sets) do
+        if s.id == S.db.last.sets then return s end
+    end
+    return g.sets[1]
+end
+
+local function wornSet(g)
+    for _, s in ipairs(g.sets) do
+        if s.worn then return s end
+    end
+end
+
 -- The action bars' own button skin, while that module is on.
 local function barSkin()
     local m = DaylightUI:GetModule("ActionBars")
@@ -174,6 +203,13 @@ local function groupTip(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     if g.item then
         GameTooltip:SetItemByID(g.item)
+    elseif g.sets then
+        GameTooltip:SetText(g.label, 1, 1, 1)
+        local s, worn = nextSet(g), wornSet(g)
+        GameTooltip:AddLine("Click: put on " .. s.name, 0.8, 0.8, 0.8)
+        if worn then GameTooltip:AddLine("Wearing " .. worn.name, 0.8, 0.8, 0.8) end
+        GameTooltip:AddLine("Right-click to open", 0.8, 0.8, 0.8)
+        GameTooltip:AddLine("Drag to reorder, Shift-drag onto your bars", 0.8, 0.8, 0.8)
     else
         GameTooltip:SetText(g.label, 1, 1, 1)
         local name = C_Spell.GetSpellName and C_Spell.GetSpellName(self.shown)
@@ -195,11 +231,21 @@ local function spellTip(self)
     GameTooltip:Show()
 end
 
+local function setTip(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    if GameTooltip.SetEquipmentSet then GameTooltip:SetEquipmentSet(self.setID)
+    else GameTooltip:SetText(self.setName, 1, 1, 1) end
+    GameTooltip:AddLine("Click to put it on", 0.8, 0.8, 0.8)
+    GameTooltip:Show()
+end
+
 local function slideIn(fly)
     local dir = DIRS[S.db.direction] or DIRS.up
-    for k, fb in ipairs(fly.buttons) do
-        if fb:IsShown() then
-            API.SlideIn(fb.art, -dir.dx * 10, -dir.dy * 10, "FAST", (k - 1) * 0.03)
+    for _, pool in ipairs({ fly.buttons, fly.sets }) do
+        for k, fb in ipairs(pool) do
+            if fb:IsShown() then
+                API.SlideIn(fb.art, -dir.dx * 10, -dir.dy * 10, "FAST", (k - 1) * 0.03)
+            end
         end
     end
     S.PaintCooldowns()
@@ -306,7 +352,12 @@ end
 local function groupDrag(b)
     local g = current[b.index]
     if not g then return end
-    if IsShiftKeyDown() then return pickup(b.shown, g.item) end
+    if IsShiftKeyDown() then
+        if g.sets and C_EquipmentSet and C_EquipmentSet.PickupEquipmentSet then
+            return C_EquipmentSet.PickupEquipmentSet(b.set)
+        end
+        return pickup(b.shown, g.item)
+    end
     if InCombatLockdown() then return end
     local list = {}
     for i = 1, #current do list[i] = groupButtons[i] end
@@ -354,10 +405,14 @@ local function makeGroup(i)
         self.shown = value
         self.art.icon:SetTexture(spellIcon(value))
     end)
+    -- The sets group has no secure action: its left click puts the shown set on.
+    b:HookScript("OnClick", function(self, button)
+        if button == "LeftButton" and self.set then equip(self.set) end
+    end)
 
     local fly = CreateFrame("Frame", nil, dock, "SecureHandlerBaseTemplate")
     fly:Hide()
-    fly.buttons = {}
+    fly.buttons, fly.sets = {}, {}
     fly:HookScript("OnShow", slideIn)
     SecureHandlerSetFrameRef(fly, "group", b)
     SecureHandlerSetFrameRef(dock, "fly" .. i, fly)
@@ -379,6 +434,26 @@ local function makeSpell(fly)
     return fb
 end
 
+-- A set in the fly-out: a click closes it (secure, so in a fight too) and puts
+-- the set on. The one worn has a check.
+local function makeSet(fly)
+    local fb = CreateFrame("Button", nil, fly, "SecureActionButtonTemplate")
+    local a = dress(fb)
+    fb.check = a:CreateTexture(nil, "OVERLAY", nil, 7)
+    fb.check:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
+    fb.check:SetPoint("BOTTOMRIGHT", -2, 2)
+    fb.check:SetSize(14, 14)
+    fb:HookScript("OnEnter", setTip)
+    SecureHandlerWrapScript(fb, "OnClick", dock, [[ self:GetParent():Hide() ]])
+    fb:HookScript("OnClick", function(self, button)
+        if button ~= "LeftButton" then return end
+        S.db.last.sets = self.setID
+        equip(self.setID)
+    end)
+    fly.sets[#fly.sets + 1] = fb
+    return fb
+end
+
 -- The accent strip along the side a group's fly-out opens from.
 local function paintEdge(a, dir)
     local e = a.edge
@@ -395,13 +470,22 @@ local function paintEdge(a, dir)
     API.PaintAccent(e, 0.9, dir.dx == 0 and "HORIZONTAL" or "VERTICAL")
 end
 
+-- Spells, or for the sets group its sets, each from its own pool.
 local function placeSpells(fly, b, g, w, h, dir)
-    local n = #g.spells
+    local list = g.sets or g.spells
+    local pool, other = fly.buttons, fly.sets
+    if g.sets then pool, other = fly.sets, fly.buttons end
+    local n = #list
     local one = (dir.dx == 0 and h or w) + GAP   -- one step along the fly-out
-    for k, s in ipairs(g.spells) do
-        local fb = fly.buttons[k] or makeSpell(fly)
-        fb.spellID, fb.spellName = s.id, s.name
-        fb:SetAttribute("spell", s.id)
+    for k, s in ipairs(list) do
+        local fb = pool[k] or (g.sets and makeSet or makeSpell)(fly)
+        if g.sets then
+            fb.setID, fb.setName = s.id, s.name
+            fb.check:SetShown(s.worn)
+        else
+            fb.spellID, fb.spellName = s.id, s.name
+            fb:SetAttribute("spell", s.id)
+        end
         fb:SetSize(w, h)
         fb.art.aspect = h / w
         fb:ClearAllPoints()
@@ -409,11 +493,12 @@ local function placeSpells(fly, b, g, w, h, dir)
         local back = (n - k) * one
         fb:SetPoint("TOPLEFT", fly, "TOPLEFT", dir.dx == 0 and 0 or (dir.dx > 0 and step or back),
             dir.dx ~= 0 and 0 or -(dir.dy < 0 and step or back))
-        fb.art.icon:SetTexture(spellIcon(s.id))
+        fb.art.icon:SetTexture(g.sets and s.icon or spellIcon(s.id))
         paintLook(fb.art)
         fb:Show()
     end
-    for k = n + 1, #fly.buttons do fly.buttons[k]:Hide() end
+    for k = n + 1, #pool do pool[k]:Hide() end
+    for _, o in ipairs(other) do o:Hide() end
     local long = n * one - GAP
     fly:SetSize(dir.dx == 0 and w or long, dir.dx == 0 and long or h)
     fly:ClearAllPoints()
@@ -463,7 +548,20 @@ function S.Layout()
         b:ClearAllPoints()
         local at = PAD + (i - 1) * ((across and w or h) + GAP)
         b:SetPoint("TOPLEFT", dock, "TOPLEFT", across and at or PAD, across and -PAD or -at)
-        if g.item then
+        b.set = nil
+        if g.sets then
+            -- No secure action; the click hook puts on b.set.
+            local s = nextSet(g)
+            b:SetAttribute("type1", nil)
+            b:SetAttribute("item1", nil)
+            b:SetAttribute("spell1", nil)
+            b:SetAttribute("fly", i)
+            b.shown, b.set = nil, s.id
+            b.art.icon:SetTexture(s.icon)
+            paintEdge(b.art, dir)
+            b.art.edge:Show()
+            placeSpells(fly, b, g, w, h, dir)
+        elseif g.item then
             -- Left-click only; a right-click on the dock never casts.
             b:SetAttribute("type1", "item")
             b:SetAttribute("item1", "item:" .. g.item)
@@ -585,8 +683,14 @@ function S.Enable(me)
     for _, e in ipairs({ "SPELLS_CHANGED", "PLAYER_REGEN_ENABLED", "BAG_UPDATE_DELAYED",
         "SPELL_UPDATE_COOLDOWN", "BAG_UPDATE_COOLDOWN" }) do events:RegisterEvent(e) end
     pcall(events.RegisterEvent, events, "GLOBAL_MOUSE_DOWN")
+    -- Sets made, changed or put on: one swap changes many slots, so once a frame.
+    pcall(events.RegisterEvent, events, "EQUIPMENT_SETS_CHANGED")
+    pcall(events.RegisterEvent, events, "PLAYER_EQUIPMENT_CHANGED")
     events:SetScript("OnEvent", function(_, event)
-        if event == "SPELLS_CHANGED" or (event == "PLAYER_REGEN_ENABLED" and pending) then
+        if event == "PLAYER_REGEN_ENABLED" and waitingSet then equip(waitingSet) end
+        if event == "EQUIPMENT_SETS_CHANGED" or event == "PLAYER_EQUIPMENT_CHANGED" then
+            later()
+        elseif event == "SPELLS_CHANGED" or (event == "PLAYER_REGEN_ENABLED" and pending) then
             S.Layout()
         elseif event == "BAG_UPDATE_DELAYED" then
             if (itemCount(S.HEARTHSTONE) > 0) ~= hadHearth then S.Layout() else S.PaintCounts() end

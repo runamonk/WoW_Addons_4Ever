@@ -93,7 +93,8 @@ local function sortBy(list, order, keyOf)
 end
 
 -- The groups the player can use now: { { key, label, reagent, spells = { { id, name } } } }.
--- Hearthstone, when it's in the bags, is a group of one item.
+-- Hearthstone, when it's in the bags, is a group of one item. Equipment sets are
+-- a group of their own, `sets` in place of spells.
 function S.Build(class, settings)
     local groups = {}
     local book = S.ReadBook()
@@ -105,6 +106,19 @@ function S.Build(class, settings)
         if #spells > 0 then
             sortBy(spells, settings.spells and settings.spells[def.key], function(s) return s.name end)
             groups[#groups + 1] = { key = def.key, label = def.label, reagent = def.reagent, spells = spells }
+        end
+    end
+    -- The game's equipment sets (the ones Daylight UI's sets panel makes), in its
+    -- order: { id, name, icon, worn }.
+    local C = C_EquipmentSet
+    if settings.sets and type(C) == "table" and type(C.GetEquipmentSetIDs) == "function" then
+        local sets = {}
+        for _, id in ipairs(C.GetEquipmentSetIDs() or {}) do
+            local name, icon, _, worn = C.GetEquipmentSetInfo(id)
+            if name then sets[#sets + 1] = { id = id, name = name, icon = icon, worn = worn == true } end
+        end
+        if #sets > 0 then
+            groups[#groups + 1] = { key = "sets", label = "Equipment sets", sets = sets, spells = {} }
         end
     end
     local count = C_Item and C_Item.GetItemCount or GetItemCount

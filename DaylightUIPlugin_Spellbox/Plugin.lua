@@ -9,7 +9,7 @@ DaylightUI:RegisterPlugin(addon, {
 
 DaylightUI:RegisterModule("Spellbox", {
     plugin = addon, label = "Spellbox",
-    defaults = { on = true, matchBar = "main", size = 34, direction = "up", grow = "start", hearth = true, last = {}, order = {}, spells = {} },
+    defaults = { on = true, matchBar = "main", size = 34, direction = "up", grow = "start", hearth = true, sets = true, last = {}, order = {}, spells = {} },
     options = { pages = {
         { id = "main", label = "Spellbox", desc = "Move the dock with Unlock frames.",
           groups = {
@@ -30,6 +30,8 @@ DaylightUI:RegisterModule("Spellbox", {
                   values = { start = "Left (or up)", ["end"] = "Right (or down)", center = "Both ways" },
                   order = { "start", "end", "center" } },
                 { type = "toggle", key = "hearth", label = "Hearthstone button" },
+                { type = "toggle", key = "sets", label = "Equipment sets button",
+                  desc = "Your sets from the character window's sets panel. A click puts on the next one, so two sets swap; right-click lists them all. In a fight it waits for the fight to end." },
             } },
           } },
     } },
