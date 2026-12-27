@@ -539,8 +539,16 @@ function S.Layout()
     -- Whole screen pixels, or the steps add up off the grid and the last
     -- button's edge rounds away. Daylight UI's own snap (not in the API).
     local Pixel = DaylightUI.Pixel
+    local gridX, gridY = 0, 0
     if Pixel and Pixel.Snap then
         w, h, GAP = Pixel.Snap(dock, w), Pixel.Snap(dock, h), Pixel.Snap(dock, GAP)
+        -- The dock itself may sit between pixels; the buttons are moved onto
+        -- whole ones, as Daylight UI's bars are, or an icon's edge rounds out
+        -- over its border (the border is drawn under the button).
+        local left, top = dock:GetLeft(), dock:GetTop()
+        if type(left) == "number" and type(top) == "number" then
+            gridX, gridY = Pixel.Snap(dock, left) - left, Pixel.Snap(dock, top) - top
+        end
     end
     local dir = DIRS[db.direction] or DIRS.up
     local across = dir.dx == 0
@@ -553,7 +561,7 @@ function S.Layout()
         b.art.aspect = h / w
         b:ClearAllPoints()
         local at = PAD + (i - 1) * ((across and w or h) + GAP)
-        b:SetPoint("TOPLEFT", dock, "TOPLEFT", across and at or PAD, across and -PAD or -at)
+        b:SetPoint("TOPLEFT", dock, "TOPLEFT", (across and at or PAD) + gridX, (across and -PAD or -at) + gridY)
         b.set = nil
         if g.sets then
             -- No secure action; the click hook puts on b.set.
@@ -666,6 +674,8 @@ function S.Enable(me)
     end, { page = "Spellbox.main" })
     applyGrow()
     S.ApplyGrow = applyGrow
+    -- Again now it's placed: the buttons line up on whole pixels from its spot.
+    S.Layout()
     -- Fades with bar 1, from bar 1's own fade settings.
     me.RegisterFade({ key = "dock", scope = "ActionBars", path = "bars.main.fade",
         frames = function() return { dock } end })
