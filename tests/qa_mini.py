@@ -55,7 +55,9 @@ local collects=0
 Q.Collect=function(m,settings,world,add)
  collects=collects+1
  add("monster",.55,.5,7,"Kill")
- add("turnin",.55,.5,8,"Turn in")
+ add("incomplete",.55,.5,8,"Turn in")
+ -- A ready turn-in: the game marks those on the minimap itself, so it's left out.
+ add("turnin",.55,.5,10,"Ready")
  add("item",.58,.42,9,"Corner")
 end
 local function tick(n)
@@ -68,7 +70,7 @@ local function tick(n)
  return found
 end
 local function near(a,b) assert(math.abs(a-b)<.001) end
-local pin=tick(1);near(pin.x,50);near(pin.y,0);assert(pin.point.style.label=="Ready to turn in")
+local pin=tick(1);near(pin.x,50);near(pin.y,0);assert(pin.point.style.label=="Incomplete")
 pin:OnEnter();assert(row.lit and #journalIDs==2 and pin.icon.w>settings.miniSize)
 pin:OnLeave();assert(not row.lit and not journalIDs and pin.icon.w==settings.miniSize)
 shape="SQUARE";tick(2)

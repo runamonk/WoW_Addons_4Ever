@@ -549,6 +549,9 @@ function Q.MapPoints(map, miniX, miniY)
     local rows = miniY or cells * 0.67
     local function add(kind, x, y, id, title, source, text)
         if x < 0 or x > 1 or y < 0 or y > 1 then return end
+        -- The game marks a ready turn-in on the minimap itself, whatever its
+        -- quest POI setting, so ours there would be a second "?".
+        if miniX and kind == "turnin" then return end
         local style = art[kind] or art.event
         -- Group close spawns, keeping the most useful marker at its real position.
         local key = math.floor(x * cells) + math.floor(y * rows) * (cells + 1)
