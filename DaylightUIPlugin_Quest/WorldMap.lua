@@ -399,13 +399,24 @@ local function drawSpots(point)
                 t:SetTexture(media .. "areaglow.png")
                 spotTex[n] = t
             end
-            t:SetVertexColor(1, 0.25, 0.2, 0.85)
             t:SetSize(size, size)
             t:ClearAllPoints()
             t:SetPoint("CENTER", spotFrame, "TOPLEFT", p[1] * w, -p[2] * h)
             t:Show()
-            drawn[n] = { x = p[1], y = p[2], id = line.id }
+            drawn[n] = { x = p[1], y = p[2], id = line.id, weight = 1 }
         end
+    end
+    -- Share the tint between overlapping glows so dense camps stay transparent.
+    for i, p in ipairs(drawn) do
+        for j = i + 1, n do
+            local q = drawn[j]
+            local d2 = ((p.x - q.x) * w)^2 + ((p.y - q.y) * h)^2
+            if d2 < size * size / 4 then
+                local overlap = 1 - 4 * d2 / (size * size)
+                p.weight, q.weight = p.weight + overlap, q.weight + overlap
+            end
+        end
+        spotTex[i]:SetVertexColor(1, 0.25, 0.2, 0.4 / p.weight)
     end
 end
 
