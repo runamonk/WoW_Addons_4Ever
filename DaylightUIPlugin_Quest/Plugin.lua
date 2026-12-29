@@ -142,7 +142,7 @@ DaylightUI:RegisterModule("QuestAssistant", {
                   desc = "World map only. The minimap groups nearby spawns at the current zoom.",
                   disabled = function(get) return not get("objectives") end },
                 { type = "toggle", key = "hideCovered", label = "Hide markers covered by WoW's quest areas",
-                  desc = "Skips kill and loot markers where the game already shades the area, and on the world map where our quest areas show. Quests without either keep them.",
+                  desc = "Hides kill and loot markers covered by a quest area. Kill targets with one known spawn on this map keep their pin.",
                   disabled = function(get) return not get("objectives") end },
             } },
             { label = "Turn-ins", items = {

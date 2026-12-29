@@ -555,7 +555,8 @@ function Q.MapPoints(map, miniX, miniY)
         local style = art[kind] or art.event
         -- Group close spawns, keeping the most useful marker at its real position.
         local key = math.floor(x * cells) + math.floor(y * rows) * (cells + 1)
-        if style.service then key = kind .. key end
+        -- A quest area at the same spot mustn't swallow its kill pin.
+        if style.service or (not miniX and kind == "monster") then key = kind .. key end
         local point = points[key]
         if not point then
             point = { lines = {}, seen = {}, style = style, x = x, y = y }

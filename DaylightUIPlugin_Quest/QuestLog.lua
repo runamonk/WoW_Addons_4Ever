@@ -276,10 +276,20 @@ function Q.Collect(map, settings, world, add)
         local selected = not settings.focusOnly or id == focus
         local showObjectives = not ready and selected and settings.objectives
         local placed = false
+        local kills
         local function put(kind, zone, x, y, source, text, index)
             if zone ~= map then return end
             if kind ~= "incomplete" then placed = true end
-            if covered and native[id] and (kind == "monster" or kind == "item") then return end
+            if covered and native[id] then
+                if kind == "item" then return end
+                if kind == "monster" then
+                    -- Keep a pin only if this objective has one spot on the map.
+                    kills = kills or {}
+                    if kills[index] == nil then kills[index] = { x, y, source, text }
+                    else kills[index] = false end
+                    return
+                end
+            end
             add(kind, x, y, id, title, source, text, index)
         end
         if quest and (ready and settings.turnins or not ready and selected and settings.incomplete) then
@@ -288,6 +298,9 @@ function Q.Collect(map, settings, world, add)
             end)
         end
         if showObjectives and quest then objectives(id, put) end
+        for index, spot in pairs(kills or {}) do
+            if spot then add("monster", spot[1], spot[2], id, title, spot[3], spot[4], index) end
+        end
         local pin = native[id]
         if areas and pin and not ready then
             add("area", pin.x, pin.y, id, title, nil, nil)

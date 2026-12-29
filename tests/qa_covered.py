@@ -15,5 +15,19 @@ native={{questID=7,x=.5,y=.5}}
 s=kinds();assert(not s[7].monster and not s[7].event,"covered kill hidden, no fallback");assert(s[33].item,"uncovered loot stays")
 cvar=false;s=kinds();assert(s[7].monster,"game areas off: back")
 cvar=true;settings.hideCovered=false;s=kinds();assert(s[7].monster,"toggle off: back")
+settings.hideCovered=true
+entries={567};objs[567]={{type="monster"},{type="monster"},{type="monster"},{type="monster"}}
+native={{questID=567,x=.2951,y=.4241}}
+local function check(expected)
+ local kills,areas=0,0
+ for _,p in pairs(Q.MapPoints(1424)) do
+  if p.style==Q.art.monster then kills=kills+1 end
+  if p.style==Q.art.area then areas=areas+1 end
+ end
+ assert(kills==expected and areas==1,"Dangerous! keeps its area and unfinished kill pins")
+end
+check(4)
+objs[567][1].finished=true
+check(3)
 io.write("PASS covered kill/loot hidden, uncovered kept, questPOI off and toggle restore\\n")
 ''')
