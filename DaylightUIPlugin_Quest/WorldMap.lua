@@ -95,6 +95,10 @@ function Q.PaintPin(self, point, size)
             self.level:SetTextColor(c and c.r or 1, c and c.g or 1, c and c.b or 1)
         end
     end
+    -- The level above the dots belongs to the same marker: hovering or clicking
+    -- it works like the dots themselves, without moving the icon or the hit area
+    -- other pins are kept apart by.
+    self:SetHitRectInsets(0, 0, low and -(math.max(10, math.floor(size * 0.55)) + 4) or 0, 0)
     Q.Highlight(self)
 end
 
