@@ -26,14 +26,49 @@ local function IsBNetFriend(guid)
     return false
 end
 
+-- "Kazea Chili", "Kazea-Chili" and "kazeachili" are the same player.
+local function Plain(s)
+    return (s:lower():gsub("[%s%-]", ""))
+end
+
+-- The invite's name against a listed one, with or without its realm.
+local function Same(want, name, realm)
+    if type(name) ~= "string" or name == "" then return false end
+    return Plain(name) == want or (realm ~= nil and Plain(name .. realm) == want)
+end
+
+-- Friends, Battle.net friends and guild by name, for invites without a usable GUID
+-- or with a name written differently ("Kazea Chili" vs "Kazea-Chili").
+local function IsKnownByName(name)
+    local want = Plain(name)
+    for i = 1, C_FriendList.GetNumFriends and C_FriendList.GetNumFriends() or 0 do
+        local f = C_FriendList.GetFriendInfoByIndex(i)
+        if f and Same(want, f.name) then return true end
+    end
+    if BNGetNumFriends and C_BattleNet and C_BattleNet.GetFriendAccountInfo then
+        for i = 1, BNGetNumFriends() do
+            local info = C_BattleNet.GetFriendAccountInfo(i)
+            local game = info and info.gameAccountInfo
+            if game and Same(want, game.characterName, game.realmName) then return true end
+        end
+    end
+    if IsInGuild and IsInGuild() and GetNumGuildMembers then
+        for i = 1, GetNumGuildMembers() do
+            -- The roster says "Name-Realm"; the invite may leave the realm off.
+            local full = GetGuildRosterInfo(i)
+            if Same(want, full) or Same(want, type(full) == "string" and full:match("^(.+)%-[^%-]+$")) then return true end
+        end
+    end
+    return false
+end
+
 local function IsTrusted(name, guid)
-    if guid then
+    if type(guid) == "string" then
         if C_FriendList.IsFriend(guid) then return true end
         if IsGuildMember(guid) then return true end
         if IsBNetFriend(guid) then return true end
-    elseif C_FriendList.GetFriendInfo(name) then
-        return true
     end
+    if C_FriendList.GetFriendInfo(name) or IsKnownByName(name) then return true end
     local key = FullName(name)
     return key ~= nil and db.known[key] ~= nil
 end
