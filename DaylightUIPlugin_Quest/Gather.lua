@@ -64,8 +64,8 @@ local BANDS = {
     { 50, "difficult", { 1, 1, 0 } }, { 100, "standard", { 0.25, 0.75, 0.25 } },
     { math.huge, "trivial", { 0.5, 0.5, 0.5 } },
 }
-function Q.GatherColor(node)
-    local over = rank(node[1]) - node[2]
+function Q.GatherColor(node, skillRank)
+    local over = skillRank - node[2]
     for _, band in ipairs(BANDS) do
         if over < band[1] then
             local c = QuestDifficultyColors and QuestDifficultyColors[band[2]]
@@ -149,23 +149,29 @@ function Q.GatherUnderCursor()
         if d <= reach then near[#near + 1] = { d, p[3] } end
     end
     table.sort(near, function(a, b) return a[1] < b[1] end)
-    local out = {}
+    local out, ranks = {}, {}
     for _, n in ipairs(near) do
-        if not seen[n[2]] then seen[n[2]] = true; out[#out + 1] = n[2] end
+        local name = n[2]
+        local skill = NODES[name][1]
+        ranks[skill] = ranks[skill] or rank(skill)
+        if ranks[skill] > 0 and not seen[name] then
+            seen[name] = true
+            out[#out + 1] = name
+        end
     end
-    return out
+    return out, ranks
 end
 
 -- Our line under the game's: "Herbalism 150", with the node's name in front
 -- when more than one is under the cursor.
 local function addLines(tip)
     if not (Q.module and Q.module.db.gatherTips) then return end
-    local names = Q.GatherUnderCursor()
+    local names, ranks = Q.GatherUnderCursor()
     for _, name in ipairs(names) do
         local node = NODES[name]
         local text = SKILL_NAME[node[1]] .. " " .. node[2]
         if #names > 1 then text = name .. ": " .. text end
-        tip:AddLine(text, Q.GatherColor(node))
+        tip:AddLine(text, Q.GatherColor(node, ranks[node[1]]))
     end
     if #names > 0 then tip:Show() end
 end
