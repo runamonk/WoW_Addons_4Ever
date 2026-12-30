@@ -79,17 +79,15 @@ function Q.SetWaypoint(point, map, pick)
         return Q.Refresh()
     end
     -- Keep the focused quest's objectives, or switch to the clicked quest if it's in the log.
-    local keep = focusedQuest()
+    local owner = pick
     for _, line in ipairs(point.lines) do
-        if line.id and log.GetLogIndexForQuestID and log.GetLogIndexForQuestID(line.id) then keep = line.id; break end
+        if line.id and log.GetLogIndexForQuestID and log.GetLogIndexForQuestID(line.id) then owner = owner or line.id; break end
     end
-    if pick then
-        Q.waypoint = { map = map, x = point.x, y = point.y, quest = pick, picked = true }
-        C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(map, point.x, point.y))
-        return Q.Refresh()
-    end
-    Q.waypoint = { map = map, x = point.x, y = point.y, quest = keep }
+    -- A non-quest pin can retain focus without belonging to that quest.
+    Q.waypoint = { map = map, x = point.x, y = point.y, quest = owner or focusedQuest(),
+        owner = owner, picked = pick ~= nil, turnin = point.style == Q.art.turnin }
     C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(map, point.x, point.y))
+    if pick then return Q.Refresh() end
     st.SetSuperTrackedUserWaypoint(true)
     print(("Quest Assistant: waypoint set to %s (%.1f, %.1f)."):format(point.lines[1].title, point.x * 100, point.y * 100))
     -- Our own waypoint pin shows the way already; the hint is for without it.
@@ -196,6 +194,18 @@ local function readyForTurnIn(id)
     local ready = log.ReadyForTurnIn and log.ReadyForTurnIn(id)
     if ready == nil then ready = log.IsComplete(id) end
     return ready
+end
+
+function Q.CheckQuestWaypoint(removedID)
+    local mine = Q.waypoint
+    if not mine or not mine.owner then return end
+    if removedID then
+        if removedID ~= mine.owner then return end
+    elseif mine.turnin or not readyForTurnIn(mine.owner) then
+        return
+    end
+    Q.waypoint = nil
+    if stillMine(mine) and C_Map.ClearUserWaypoint then C_Map.ClearUserWaypoint() end
 end
 
 -- A quest's level: the log's, else the database's. nil when neither knows.

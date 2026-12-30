@@ -18,14 +18,16 @@ local function enable(mod)
         "PLAYER_LEVEL_UP", "PLAYER_ENTERING_WORLD", "UPDATE_FACTION", "SKILL_LINES_CHANGED", "SUPER_TRACKING_CHANGED",
         "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "MINIMAP_UPDATE_ZOOM",
     }) do events:RegisterEvent(event) end
-    events:SetScript("OnEvent", function(self, event)
+    events:SetScript("OnEvent", function(self, event, questID)
         if event == "ADDON_LOADED" then
             if WorldMapFrame and MapCanvasPinMixin then
                 self:UnregisterEvent(event)
                 Q.Attach()
             end
         else
-            if event == "SUPER_TRACKING_CHANGED" then Q.PickWaypoint() end
+            if event == "SUPER_TRACKING_CHANGED" then Q.PickWaypoint()
+            elseif event == "QUEST_LOG_UPDATE" then Q.CheckQuestWaypoint()
+            elseif event == "QUEST_REMOVED" or event == "QUEST_TURNED_IN" then Q.CheckQuestWaypoint(questID) end
             Q.Refresh()
         end
     end)
