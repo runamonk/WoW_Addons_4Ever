@@ -143,7 +143,26 @@ function Q.PickWaypoint()
     for _, point in pairs(Q.MapPoints(map)) do
         if Q.IsPicked(point) and (not best or point.style.priority > best.style.priority) then best = point end
     end
-    if best then Q.SetWaypoint(best, map, id) end
+    if not best then return end
+    Q.SetWaypoint(best, map, id)
+    local mine = Q.waypoint
+    if not (mine and mine.picked and mine.quest == id and C_Map.ClearUserWaypoint) then return end
+
+    -- Match Daylight's 20-yard arrival distance, even with minimap pins off.
+    C_Timer.NewTicker(0.5, function(timer)
+        if Q.waypoint ~= mine or st.GetSuperTrackedQuestID() ~= id or not stillMine(mine) then return timer:Cancel() end
+        if C_Map.GetBestMapForUnit("player") ~= mine.map then return end
+        local pos = C_Map.GetPlayerMapPosition(mine.map, "player")
+        if not pos or DaylightUI.IsSecret(pos.x) or DaylightUI.IsSecret(pos.y) then return end
+        local w, h = Q.MapYards(mine.map)
+        if not w or not h or w <= 0 or h <= 0 then return end
+        if ((pos.x - mine.x) * w)^2 + ((pos.y - mine.y) * h)^2 <= 20^2 then
+            timer:Cancel()
+            Q.waypoint = nil
+            C_Map.ClearUserWaypoint()
+            Q.Refresh()
+        end
+    end)
 end
 
 local function objectives(id, put)

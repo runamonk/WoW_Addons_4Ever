@@ -15,7 +15,7 @@ C_SuperTrack={GetSuperTrackedQuestID=function() return tracked end,
  IsSuperTrackingUserWaypoint=function() return tracked==0 and wp~=nil end,
  SetSuperTrackedUserWaypoint=function(on) if on then tracked=0 end end}
 C_QuestLog.GetLogIndexForQuestID=function(id) for i,e in ipairs(entries) do if e==id then return i end end end
-function DaylightUI:Get(s,p) assert(s=="Quests" and p=="nav.arrow"); return arrow end
+function DaylightUI:Get(s,p) assert(s=="Quests" and (p=="nav.arrow" or p=="nav.marker")); return arrow end
 ns.Route={quest=nil}
 
 settings.available=false;settings.focusOnly=true
@@ -71,5 +71,18 @@ assert(mp)
 mp.IsMouseOver=function() return true end
 mp:OnMouseUp("RightButton");assert(wp.position.x==.2)
 mp:OnMouseUp("LeftButton");assert(wp.position.x==.55 and wp.uiMapID==map)
+-- A picked quest clears only its own automatic waypoint on arrival.
+local tick, stopped
+C_Timer.NewTicker=function(_,fn) tick=fn;stopped=false end
+local timer={Cancel=function() stopped=true end}
+Q.MapPoints=function() return {{style=Q.art.area,x=.5,y=.5,lines={{id=tracked}}}} end
+tracked=7;Q.PickWaypoint()
+p.x=.53;tick(timer);assert(wp and not stopped)
+p.x=.51;tick(timer);assert(not wp and stopped and not Q.waypoint and tracked==7)
+Q.PickWaypoint();assert(not wp)
+tracked=33;Q.PickWaypoint()
+wp=UiMapPoint.CreateFromCoordinates(map,.51,.5)
+tick(timer);assert(stopped and wp.position.x==.51)
+io.write("PASS automatic waypoint arrival, quest stays selected, replacement pin kept\\n")
 io.write("PASS waypoint on click, focus kept or switched, foreign waypoint, hint once, right click, continent badge, minimap\\n")
 ''')
