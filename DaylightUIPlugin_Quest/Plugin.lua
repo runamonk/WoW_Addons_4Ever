@@ -138,8 +138,8 @@ DaylightUI:RegisterModule("QuestAssistant", {
             { label = "Objectives", switch = "objectives", items = {
                 { type = "toggle", key = "objectives", label = "Unfinished objectives",
                   desc = "Where to kill, loot or interact for quests you haven't finished. Without data, the quest's own map spot." },
-                { type = "slider", key = "hotspots", label = "Hotspots per objective", min = 1, max = 5, step = 1,
-                  desc = "Maximum number of camps marked per objective on the world map. The minimap groups nearby spawns at the current zoom.",
+                { type = "slider", key = "hotspots", label = "Usual hotspots per objective", min = 1, max = 5, step = 1,
+                  desc = "The world map adds extra pins for different mobs and distant camps, up to five per objective. Required kill targets always get a spot.",
                   disabled = function(get) return not get("objectives") end },
                 { type = "toggle", key = "hideCovered", label = "Hide markers covered by WoW's quest areas",
                   desc = "Minimap only. Hides kill and loot markers covered by a quest area. Kill targets with one known spawn on this map keep their pin.",

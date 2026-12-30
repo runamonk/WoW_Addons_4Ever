@@ -23,7 +23,7 @@ function check(n)
 end
 check(settings.hotspots)
 if settings.hotspots then
- for i=1,5 do settings.hotspots=i;check(i) end
+ for i=1,5 do settings.hotspots=i;check(math.max(2,i)) end
  settings.hotspots=2;focus=0;event(nil,"SUPER_TRACKING_CHANGED");drain();assert(#pins==0)
  waypoint=true;check(2);waypoint=false;focus=1648;objs[1648][1].finished=true;check(0)
  settings.available=true;level=20;provider:RefreshAllData();print("quest starts",#pins);assert(#pins>2)
@@ -40,8 +40,16 @@ if settings.hotspots then
   local q=db:GetQuest(id)
   if #q.objectives.npcs>1 and q.zoneOrSort==17 then
    entries={id};objs[id]={};for i in ipairs(q.objectives.npcs) do objs[id][i]={type="monster",text="Mob "..i} end
-   provider:RefreshAllData();assert(#pins<=2*#objs[id]);print("multi",q.name,#objs[id],#pins)
+    provider:RefreshAllData();assert(#pins<=5*#objs[id]);print("multi",q.name,#objs[id],#pins)
   end
  end
 end
+-- Elemental War: three sources for one item, with the slider at two.
+entries={6393};objs[6393]={{type="item",text="Incendrites"}}
+local seen={}
+for _,p in pairs(Q.MapPoints(1442)) do
+ for _,line in ipairs(p.lines) do seen[line.label]=true end
+end
+local n=0;for _ in pairs(seen) do n=n+1 end
+assert(n==3)
 ''')

@@ -383,11 +383,12 @@ local function hotspots(map, settings, add)
         local areas = objectives[key] or {}
         objectives[key] = areas
         local u, v = x * 15, y * 10
-        local cell = math.floor(u) + 16 * math.floor(v)
+        local target = (kind == "monster" or kind == "item") and source or ""
+        local cell = target .. ":" .. (math.floor(u) + 16 * math.floor(v))
         local distance = (u % 1 - 0.5)^2 + (v % 1 - 0.5)^2
         local area = areas[cell]
         if not area then
-            area = { count = 0, distance = math.huge }
+            area = { count = 0, distance = math.huge, target = target }
             areas[cell] = area
         end
         area.count = area.count + 1
@@ -397,16 +398,28 @@ local function hotspots(map, settings, add)
         end
     end)
     for _, areas in pairs(objectives) do
-        for i = 1, settings.hotspots do
-            local best
+        local seen, count = {}, 0
+        while true do
+            local best, extra
             for _, area in pairs(areas) do
-                if not best or area.count > best.count then best = area end
+                -- Cover each required mob first. Common loot can have dozens of sources.
+                if area.target ~= "" and not seen[area.target] then
+                    if (count < 5 or area.pin[1] == "monster") and (not best or area.count > best.count) then best = area end
+                elseif count < 5 and (not extra or area.count > extra.count) then
+                    extra = area
+                end
             end
+            best = best or extra
             if not best then break end
             add(unpack(best.pin, 1, 7))
-            -- Adjacent cells often cover the same camp.
+            seen[best.target] = true
+            count = count + 1
+            -- Beyond the usual number, only mark camps at least three cells apart.
             for cell, area in pairs(areas) do
-                if (area.u - best.u)^2 + (area.v - best.v)^2 < 2.25 then areas[cell] = nil end
+                local d = (area.u - best.u)^2 + (area.v - best.v)^2
+                area.nearest = math.min(area.nearest or math.huge, d)
+                if (area.target == "" or seen[area.target]) and
+                    area.nearest < (count >= settings.hotspots and 9 or 2.25) then areas[cell] = nil end
             end
         end
     end
