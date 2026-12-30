@@ -37,9 +37,11 @@ local function Same(want, name, realm)
     return Plain(name) == want or (realm ~= nil and Plain(name .. realm) == want)
 end
 
--- Friends, Battle.net friends and guild by name, for invites without a usable GUID
--- or with a name written differently ("Kazea Chili" vs "Kazea-Chili").
-local function IsKnownByName(name)
+-- Friends and Battle.net friends, by GUID or by name: an invite may come without a usable
+-- GUID, or with the name written differently ("Kazea Chili" vs "Kazea-Chili").
+local function IsFriend(name, guid)
+    if type(guid) == "string" and (C_FriendList.IsFriend(guid) or IsBNetFriend(guid)) then return true end
+    if C_FriendList.GetFriendInfo(name) then return true end
     local want = Plain(name)
     for i = 1, C_FriendList.GetNumFriends and C_FriendList.GetNumFriends() or 0 do
         local f = C_FriendList.GetFriendInfoByIndex(i)
@@ -52,23 +54,23 @@ local function IsKnownByName(name)
             if game and Same(want, game.characterName, game.realmName) then return true end
         end
     end
-    if IsInGuild and IsInGuild() and GetNumGuildMembers then
-        for i = 1, GetNumGuildMembers() do
-            -- The roster says "Name-Realm"; the invite may leave the realm off.
-            local full = GetGuildRosterInfo(i)
-            if Same(want, full) or Same(want, type(full) == "string" and full:match("^(.+)%-[^%-]+$")) then return true end
-        end
+    return false
+end
+
+local function IsGuildmate(name, guid)
+    if type(guid) == "string" and IsGuildMember(guid) then return true end
+    if not (IsInGuild and IsInGuild() and GetNumGuildMembers) then return false end
+    local want = Plain(name)
+    for i = 1, GetNumGuildMembers() do
+        -- The roster says "Name-Realm"; the invite may leave the realm off.
+        local full = GetGuildRosterInfo(i)
+        if Same(want, full) or Same(want, type(full) == "string" and full:match("^(.+)%-[^%-]+$")) then return true end
     end
     return false
 end
 
 local function IsTrusted(name, guid)
-    if type(guid) == "string" then
-        if C_FriendList.IsFriend(guid) then return true end
-        if IsGuildMember(guid) then return true end
-        if IsBNetFriend(guid) then return true end
-    end
-    if C_FriendList.GetFriendInfo(name) or IsKnownByName(name) then return true end
+    if IsFriend(name, guid) or IsGuildmate(name, guid) then return true end
     local key = FullName(name)
     return key ~= nil and db.known[key] ~= nil
 end
@@ -87,6 +89,7 @@ local function RefreshUI()
     if not ui or not ui:IsShown() then return end
     ui.enabled:SetChecked(db.enabled)
     ui.duels:SetChecked(db.duels)
+    ui.accept:SetChecked(db.accept)
 
     local names = {}
     for k in pairs(db.known) do names[#names + 1] = k end
@@ -159,9 +162,19 @@ local function CreateUI()
     duelLabel:SetPoint("LEFT", ui.duels, "RIGHT", 2, 0)
     duelLabel:SetText("Decline all duels")
 
+    ui.accept = CreateFrame("CheckButton", nil, ui, "UICheckButtonTemplate")
+    ui.accept:SetPoint("TOPLEFT", 12, -76)
+    ui.accept:SetScript("OnClick", function(self)
+        db.accept = self:GetChecked() and true or false
+        Print("auto accept " .. (db.accept and "enabled" or "disabled"))
+    end)
+    local acceptLabel = ui:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    acceptLabel:SetPoint("LEFT", ui.accept, "RIGHT", 2, 0)
+    acceptLabel:SetText("Accept invites from friends and guild")
+
     local input = CreateFrame("EditBox", nil, ui, "InputBoxTemplate")
     input:SetSize(200, 20)
-    input:SetPoint("TOPLEFT", 22, -88)
+    input:SetPoint("TOPLEFT", 22, -112)
     input:SetAutoFocus(false)
     local add = CreateFrame("Button", nil, ui, "UIPanelButtonTemplate")
     add:SetSize(70, 22)
@@ -182,10 +195,10 @@ local function CreateUI()
     input:SetScript("OnEscapePressed", input.ClearFocus)
 
     ui.count = ui:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    ui.count:SetPoint("TOPLEFT", 16, -118)
+    ui.count:SetPoint("TOPLEFT", 16, -142)
 
     local scroll = CreateFrame("ScrollFrame", nil, ui, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", 12, -134)
+    scroll:SetPoint("TOPLEFT", 12, -158)
     scroll:SetPoint("BOTTOMRIGHT", -32, 12)
     ui.list = CreateFrame("Frame", nil, scroll)
     ui.list:SetSize(270, 1)
@@ -219,6 +232,12 @@ local REPLY = "No thanks, have a great day!"
 local replied = {} -- who got the reply this session, so repeat invites don't get it again
 
 local function OnInvite(name, guid)
+    if db.accept and (IsFriend(name, guid) or IsGuildmate(name, guid)) then
+        AcceptGroup()
+        StaticPopup_Hide("PARTY_INVITE")
+        Print("accepted invite from " .. name)
+        return
+    end
     if not db.enabled or IsTrusted(name, guid) then return end
     DeclineGroup()
     StaticPopup_Hide("PARTY_INVITE")
@@ -246,6 +265,7 @@ f:SetScript("OnEvent", function(self, event, ...)
         db = NuisanceDB
         if db.enabled == nil then db.enabled = true end
         if db.duels == nil then db.duels = true end
+        if db.accept == nil then db.accept = true end
         db.known = db.known or {}
         self:UnregisterEvent("ADDON_LOADED")
         self:RegisterEvent("PARTY_INVITE_REQUEST")
@@ -277,6 +297,10 @@ SlashCmdList.NUISANCE = function(msg)
         db.duels = not db.duels
         Print("duel decline " .. (db.duels and "enabled" or "disabled"))
         RefreshUI()
+    elseif cmd == "accept" then
+        db.accept = not db.accept
+        Print("auto accept " .. (db.accept and "enabled" or "disabled"))
+        RefreshUI()
     elseif cmd == "add" and arg ~= "" then
         db.known[FullName(arg)] = time()
         Print("added " .. arg)
@@ -293,6 +317,7 @@ SlashCmdList.NUISANCE = function(msg)
         for _, k in ipairs(names) do Print("  " .. k) end
     else
         Print((db.enabled and "enabled" or "disabled") .. ", duel decline " .. (db.duels and "on" or "off")
-            .. ". /nu opens the window. Commands: on, off, duels, add <name>, remove <name>, list")
+            .. ", auto accept " .. (db.accept and "on" or "off")
+            .. ". /nu opens the window. Commands: on, off, duels, accept, add <name>, remove <name>, list")
     end
 end
