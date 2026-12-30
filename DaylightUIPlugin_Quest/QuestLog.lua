@@ -274,17 +274,8 @@ function Q.Collect(map, settings, world, add)
     for _, pin in ipairs(log.GetQuestsOnMap(map) or {}) do
         if pin.questID and pin.x and pin.y then native[pin.questID] = pin end
     end
-    -- The game shades kill and loot areas itself while "Quest objectives on the map" is on.
-    local poi = not (GetCVarBool and GetCVarBool("questPOI") == false)
-    -- Our marker at the game's spot for each quest under way, like its own pins
-    -- (hidden, WorldMap.lua) but grouped when they overlap and with the level.
-    -- Also with the game's quest POIs off (they take its waypoint arrow on the
-    -- minimap with them), so ours do the whole job then.
-    local areas = world
-    -- Kill and loot markers are covered by the game's areas, or on the world
-    -- map by ours.
-    local covered = settings.hideCovered and (poi or areas)
-    if world then Q.areaSpots = {} end
+    -- The world map always keeps the focused quest's hotspots.
+    local covered = not world and settings.hideCovered and not (GetCVarBool and GetCVarBool("questPOI") == false)
     local count, missing = 0, 0
     for id, title in pairs(active) do
         count = count + 1
@@ -321,23 +312,10 @@ function Q.Collect(map, settings, world, add)
             if spot then add("monster", spot[1], spot[2], id, title, spot[3], spot[4], index) end
         end
         local pin = native[id]
-        if areas and pin and not ready then
+        if world and pin and not ready then
             add("area", pin.x, pin.y, id, title, nil, nil)
-            -- Where its mobs and items are, for the area drawn on hover (WorldMap.lua).
-            if quest then
-                -- The game's spot too: whether it has its own area there is asked at it.
-                local spots, seen = { pin = pin }, {}
-                objectives(id, function(_, zone, x, y)
-                    local key = zone == map and math.floor(x * 100) + math.floor(y * 100) * 101
-                    if key and not seen[key] then
-                        seen[key] = true
-                        spots[#spots + 1] = { x, y }
-                    end
-                end)
-                Q.areaSpots[id] = spots
-            end
         end
-        if not placed and pin and (ready and settings.turnins or showObjectives and not areas) then
+        if not placed and pin and (ready and settings.turnins or showObjectives and not world) then
             put(ready and "turnin" or "event", map, pin.x, pin.y, "Quest map location")
         end
     end

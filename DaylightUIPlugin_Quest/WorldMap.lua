@@ -298,134 +298,7 @@ end
 -- A quest area under the mouse shades its quests' areas, as the game's pins do,
 -- through Daylight's journal (its own blob, so the map isn't tainted). nil puts
 -- back what the journal shows: its open quest's area, or none.
--- Our own area for those quests: a soft red patch (apart from the game's
--- blue) at each of their mob and item spots (QuestLog.lua), merging where they
--- overlap. On the map's
--- canvas, at the game's quest area level, so it zooms with the map. Made with
--- no parent and moved onto the canvas, which works in a fight too.
-local spotFrame, spotTex, drawn = nil, {}, {}
-local SPOT_MAX = 300
-
--- The area doesn't take the mouse (the map's clicks pass through), so the
--- cursor is checked against its spots: over one, the quests there in a tooltip.
--- Not while something else (a pin) has the tooltip.
-local tipKey
-local function spotTip(self)
-    local over, key = {}, ""
-    local cx, cy
-    if WorldMapFrame.GetNormalizedCursorPosition then cx, cy = WorldMapFrame:GetNormalizedCursorPosition() end
-    if cx and cy and #drawn > 0 then
-        local w, h, r = self:GetWidth(), self:GetHeight(), self.reach
-        for _, p in ipairs(drawn) do
-            if not over[p.id] and ((p.x - cx) * w) ^ 2 + ((p.y - cy) * h) ^ 2 <= r * r then
-                over[p.id] = true
-                over[#over + 1] = p.id
-                key = key .. p.id .. ","
-            end
-        end
-    end
-    local mine = GameTooltip:IsOwned(self)
-    if #over == 0 then
-        if mine then GameTooltip:Hide() end
-        tipKey = nil
-        return
-    end
-    if GameTooltip:IsShown() and not mine then return end
-    if mine and key == tipKey then return end
-    tipKey = key
-    GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
-    for _, id in ipairs(over) do
-        GameTooltip:AddLine(Q.BadgeLine(id).title, 1, 0.82, 0)
-    end
-    GameTooltip:AddLine("Quest area", 1, 1, 1)
-    GameTooltip:Show()
-end
-
--- Whether the game has its own area for a quest: drawn on a frame of ours with
--- nothing shown (no fill or outline, cleared at once), then asked which quest
--- is at the quest's own spot (checked in game: its id, or nil with no area).
--- Asked once per map and quest.
-local probe, hasArea = nil, {}
-local function gameArea(child, map, id, pin)
-    local key = map .. ":" .. id
-    if hasArea[key] ~= nil then return hasArea[key] end
-    if not probe then
-        local ok, f = pcall(CreateFrame, "QuestPOIFrame")
-        if not ok or not f then return false end
-        probe = f
-        probe:SetParent(child)
-        probe:SetAllPoints(child)
-        probe:EnableMouse(false)
-        pcall(probe.SetFillAlpha, probe, 0)
-        pcall(probe.SetBorderAlpha, probe, 0)
-    end
-    pcall(probe.SetMapID, probe, map)
-    pcall(probe.DrawBlob, probe, id, true)
-    local ok, found = pcall(probe.UpdateMouseOverTooltip, probe, pin.x, pin.y)
-    pcall(probe.DrawNone, probe)
-    hasArea[key] = ok and found == id
-    return hasArea[key]
-end
-
-local function drawSpots(point)
-    for _, t in ipairs(spotTex) do t:Hide() end
-    drawn = {}
-    local child = point and WorldMapFrame.ScrollContainer and WorldMapFrame.ScrollContainer.Child
-    if not child then return end
-    if not spotFrame then
-        spotFrame = CreateFrame("Frame")
-        spotFrame:SetParent(child)
-        spotFrame:SetAllPoints(child)
-        spotFrame:EnableMouse(false)
-        spotFrame:SetScript("OnUpdate", spotTip)
-        spotFrame:SetScript("OnHide", function(self) if GameTooltip:IsOwned(self) then GameTooltip:Hide() end end)
-    end
-    local levels = WorldMapFrame.pinFrameLevelsManager
-    local def = levels and levels.definitions and levels.definitions.PIN_FRAME_LEVEL_QUEST_BLOB
-    spotFrame:SetFrameLevel(def and def.startLevel or 2007)
-    local w, h = child:GetWidth(), child:GetHeight()
-    local size = w * 0.05
-    spotFrame.reach = size * 0.4
-    local n = 0
-    local map = WorldMapFrame:GetMapID()
-    for _, line in ipairs(point.lines) do
-        local spots = line.id and Q.areaSpots and Q.areaSpots[line.id]
-        -- The game's blue area is enough where it has one, and it draws it (its
-        -- quest POIs on); with them off ours stand in for every quest.
-        local gameOn = not (GetCVarBool and GetCVarBool("questPOI") == false)
-        if spots and spots.pin and map and gameOn and gameArea(child, map, line.id, spots.pin) then spots = nil end
-        for _, p in ipairs(spots or {}) do
-            if n >= SPOT_MAX then break end
-            n = n + 1
-            local t = spotTex[n]
-            if not t then
-                t = spotFrame:CreateTexture(nil, "ARTWORK")
-                t:SetTexture(media .. "areaglow.png")
-                spotTex[n] = t
-            end
-            t:SetSize(size, size)
-            t:ClearAllPoints()
-            t:SetPoint("CENTER", spotFrame, "TOPLEFT", p[1] * w, -p[2] * h)
-            t:Show()
-            drawn[n] = { x = p[1], y = p[2], id = line.id, weight = 1 }
-        end
-    end
-    -- Share the tint between overlapping glows so dense camps stay transparent.
-    for i, p in ipairs(drawn) do
-        for j = i + 1, n do
-            local q = drawn[j]
-            local d2 = ((p.x - q.x) * w)^2 + ((p.y - q.y) * h)^2
-            if d2 < size * size / 4 then
-                local overlap = 1 - 4 * d2 / (size * size)
-                p.weight, q.weight = p.weight + overlap, q.weight + overlap
-            end
-        end
-        spotTex[i]:SetVertexColor(1, 0.25, 0.2, 0.4 / p.weight)
-    end
-end
-
 local function lightAreas(point)
-    drawSpots(point or Q.selectedArea)
     local mod = DaylightUI:GetModule("Quests")
     local journal = mod and mod.enabled and mod.ns and mod.ns.Journal
     if not (journal and journal.Light) then return end
@@ -570,8 +443,8 @@ function Q.MapPoints(map, miniX, miniY)
         local style = art[kind] or art.event
         -- Group close spawns, keeping the most useful marker at its real position.
         local key = math.floor(x * cells) + math.floor(y * rows) * (cells + 1)
-        -- A quest area at the same spot mustn't swallow its kill pin.
-        if style.service or (not miniX and kind == "monster") then key = kind .. key end
+        -- Keep objective icons separate from the level marker at the same spot.
+        if style.service or (not miniX and style.priority == 1) then key = kind .. key end
         local point = points[key]
         if not point then
             point = { lines = {}, seen = {}, style = style, x = x, y = y }
@@ -705,8 +578,6 @@ end
 
 local function draw(self)
     clear(self)
-    Q.selectedArea = nil
-    drawSpots(nil)
     placePlayer(self)
     local map = self:GetMap():GetMapID()
     if not map or not Q.module.db.on then return end
@@ -741,10 +612,7 @@ local function draw(self)
     Q.searchWords = words
     for _, point in pairs(points) do
         if Q.Matches(point, Q.search) then self:GetMap():AcquirePin(template, point, Q.module.db.size) end
-        -- The selected quest area (its waypoint set, or its quest picked) keeps its area drawn.
-        if point.style == art.area and (Q.IsWaypoint(map, point.x, point.y) or Q.IsPicked(point)) then Q.selectedArea = point end
     end
-    drawSpots(Q.selectedArea)
     Q.SpreadSoon()
 end
 
