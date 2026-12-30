@@ -138,6 +138,11 @@ function Q.GatherUnderCursor()
     local list = map and spawnsOn(map)
     if not list then return {} end
     local reach = REACH * perPx
+    -- A map pin can sit on a potential spawn and trigger the same tooltip.
+    local pin = C_Map.HasUserWaypoint and C_Map.HasUserWaypoint()
+        and C_Map.GetUserWaypointPositionForMap and C_Map.GetUserWaypointPositionForMap(map)
+    if pin and number(pin.x) and number(pin.y) and
+        ((pin.x - x) * yardsX) ^ 2 + ((pin.y - y) * yardsY) ^ 2 <= reach ^ 2 then return {} end
     local near, seen = {}, {}
     for _, p in ipairs(list) do
         local d = math.sqrt(((p[1] - x) * yardsX) ^ 2 + ((p[2] - y) * yardsY) ^ 2)
